@@ -16,5 +16,11 @@ export type MenuItem = {
   imageUrl?: string;
   priceCents: number;
   available: boolean;
+  /** Ingredients listed by the hotel, newline or comma separated. */
+  ingredients?: string;
+  /** Kitchen prep time in minutes. */
+  prepMinutes?: number;
+  /** Highlighted on the guest must-try sheet. */
+  mustTry?: boolean;
 };
 

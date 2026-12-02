@@ -132,6 +132,8 @@ export type CustomerPlaceOrderRequest = {
 };
 export type CustomerPlaceOrderResponse = ApiOk & {
   orderId: string;
+  /** Guest screen token. Present for orders placed after loyalty/order tracking shipped. */
+  guestToken?: string | null;
   /** True when lines were merged into an existing open order/bill for this table. */
   merged?: boolean;
   idempotentReplay?: boolean;
@@ -168,9 +170,15 @@ export type AdminCreateItemRequest = {
   description?: string;
   priceCents: number;
   available?: boolean;
+  ingredients?: string;
+  prepMinutes?: number;
+  mustTry?: boolean;
 };
 export type AdminUpdateItemRequest = Partial<
-  Pick<import("@/types/menu").MenuItem, "name" | "description" | "priceCents" | "available" | "categoryId">
+  Pick<
+    import("@/types/menu").MenuItem,
+    "name" | "description" | "priceCents" | "available" | "categoryId" | "ingredients" | "prepMinutes" | "mustTry"
+  >
 >;
 
 /** Table status */
@@ -201,6 +209,9 @@ export type RestaurantSettings = {
   closedMessage?: string | null;
   /** Null = no weekly schedule (always open when orderingEnabled). */
   weeklyHours?: WeeklyHours | null;
+  offerTitle?: string | null;
+  offerBody?: string | null;
+  offerPublished?: boolean;
 };
 export type AdminUpdateSettingsRequest = {
   restaurantId: string;
@@ -213,6 +224,9 @@ export type AdminUpdateSettingsRequest = {
   orderingEnabled?: boolean;
   closedMessage?: string | null;
   weeklyHours?: WeeklyHours | null;
+  offerTitle?: string | null;
+  offerBody?: string | null;
+  offerPublished?: boolean;
 };
 
 /** Inventory update */

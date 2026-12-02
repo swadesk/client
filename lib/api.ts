@@ -402,6 +402,35 @@ export const api = {
           body: JSON.stringify(payload),
         },
       ),
+    previewLoyalty: (payload: {
+      restaurantId: string;
+      phone: string;
+      subtotalCents: number;
+      tableCode?: string;
+    }) =>
+      apiFetch<import("@/types/guest-order").LoyaltyPreview>("/api/customer/loyalty/preview", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    order: (orderId: string, token: string) =>
+      apiFetch<import("@/types/guest-order").GuestOrderView>(
+        `/api/customer/orders/${orderId}?token=${encodeURIComponent(token)}`,
+        { method: "GET" },
+      ),
+    feedback: (
+      orderId: string,
+      payload: {
+        token: string;
+        staffStars?: number;
+        foodStars?: number;
+        hotelStars?: number;
+        comment?: string;
+      },
+    ) =>
+      apiFetch<{ ok: true }>("/api/customer/orders/" + orderId + "/feedback", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
   },
   billing: {
     create: (payload: { restaurantId: string; tableId: string }) =>
@@ -576,6 +605,9 @@ export const api = {
       if (payload.description) fd.append("description", payload.description);
       fd.append("priceCents", String(payload.priceCents));
       fd.append("available", String(payload.available ?? true));
+      if (payload.ingredients !== undefined) fd.append("ingredients", payload.ingredients);
+      if (payload.prepMinutes !== undefined) fd.append("prepMinutes", String(payload.prepMinutes));
+      if (payload.mustTry !== undefined) fd.append("mustTry", String(payload.mustTry));
       if (payload.image) fd.append("image", payload.image);
       return apiFetch<import("@/types/menu").MenuItem>(
         withRestaurantId("/api/admin/menu/items", payload.restaurantId),
@@ -600,6 +632,9 @@ export const api = {
         if (payload.priceCents !== undefined) fd.append("priceCents", String(payload.priceCents));
         if (payload.available !== undefined) fd.append("available", String(payload.available));
         if (payload.categoryId !== undefined) fd.append("categoryId", payload.categoryId);
+        if (payload.ingredients !== undefined) fd.append("ingredients", payload.ingredients ?? "");
+        if (payload.prepMinutes !== undefined) fd.append("prepMinutes", String(payload.prepMinutes));
+        if (payload.mustTry !== undefined) fd.append("mustTry", String(payload.mustTry));
         fd.append("image", payload.image);
         return apiFetch<import("@/types/menu").MenuItem>(url, { method: "PATCH", body: fd });
       }
@@ -609,6 +644,9 @@ export const api = {
       if (payload.priceCents !== undefined) body.priceCents = payload.priceCents;
       if (payload.available !== undefined) body.available = payload.available;
       if (payload.categoryId !== undefined) body.categoryId = payload.categoryId;
+      if (payload.ingredients !== undefined) body.ingredients = payload.ingredients;
+      if (payload.prepMinutes !== undefined) body.prepMinutes = payload.prepMinutes;
+      if (payload.mustTry !== undefined) body.mustTry = payload.mustTry;
       return apiFetch<import("@/types/menu").MenuItem>(url, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

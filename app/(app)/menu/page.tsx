@@ -45,6 +45,9 @@ const defaultForm = (): MenuItemFormState => ({
   imageUrl: "",
   imageFile: null,
   available: true,
+  ingredients: "",
+  prepMinutes: "15",
+  mustTry: false,
 });
 
 export default function MenuPage() {
@@ -129,6 +132,9 @@ export default function MenuPage() {
       imageUrl: item.imageUrl ?? "",
       imageFile: null,
       available: item.available,
+      ingredients: item.ingredients ?? "",
+      prepMinutes: String(item.prepMinutes ?? 15),
+      mustTry: item.mustTry ?? false,
     });
     setOpen(true);
   }
@@ -144,6 +150,9 @@ export default function MenuPage() {
           priceCents: Math.round(p * 100),
           available: form.available,
           categoryId,
+          ingredients: form.ingredients.trim(),
+          prepMinutes: Math.min(240, Math.max(1, Number.parseInt(form.prepMinutes, 10) || 15)),
+          mustTry: form.mustTry,
           image: form.imageFile ?? undefined,
         });
       }
@@ -154,6 +163,9 @@ export default function MenuPage() {
         description: form.description.trim() || undefined,
         priceCents: Math.round(p * 100),
         available: form.available,
+        ingredients: form.ingredients.trim(),
+        prepMinutes: Math.min(240, Math.max(1, Number.parseInt(form.prepMinutes, 10) || 15)),
+        mustTry: form.mustTry,
         image: form.imageFile ?? undefined,
       });
     },

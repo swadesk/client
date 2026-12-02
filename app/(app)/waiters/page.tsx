@@ -281,6 +281,16 @@ function WaiterCard({
                 Floor role
               </div>
               <div className="text-sm font-medium text-foreground">{waiter.role}</div>
+              <p className="mt-1 text-sm text-foreground">
+                {waiter.ratingCount
+                  ? `★ ${(waiter.ratingAvg ?? 0).toFixed(1)} · ${waiter.ratingCount} guest rating${waiter.ratingCount === 1 ? "" : "s"}`
+                  : "No guest ratings yet"}
+              </p>
+              {waiter.latestComment ? (
+                <p className="mt-1 line-clamp-2 text-xs italic text-muted-foreground">
+                  “{waiter.latestComment}”
+                </p>
+              ) : null}
             </div>
             <Select
               value={waiter.status}

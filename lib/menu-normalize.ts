@@ -62,6 +62,15 @@ export function normalizeAdminMenuPayload(data: unknown): {
                 ? Number.parseInt(priceRaw, 10)
                 : Number.NaN;
           if (!Number.isFinite(priceCents)) return null;
+          const ingredients = x.ingredients;
+          const prepRaw = x.prepMinutes ?? x.prep_minutes;
+          const prepMinutes =
+            typeof prepRaw === "number"
+              ? prepRaw
+              : typeof prepRaw === "string"
+                ? Number.parseInt(prepRaw, 10)
+                : Number.NaN;
+          const mustRaw = x.mustTry ?? x.must_try;
           return {
             id,
             categoryId,
@@ -70,6 +79,9 @@ export function normalizeAdminMenuPayload(data: unknown): {
             imageUrl: typeof imageUrl === "string" ? imageUrl : undefined,
             priceCents,
             available: coerceAvailable(availableRaw),
+            ingredients: typeof ingredients === "string" && ingredients.trim() ? ingredients : undefined,
+            prepMinutes: Number.isFinite(prepMinutes) ? prepMinutes : undefined,
+            mustTry: mustRaw === undefined ? undefined : coerceAvailable(mustRaw),
           };
         })
         .filter((it): it is MenuItem => it != null)

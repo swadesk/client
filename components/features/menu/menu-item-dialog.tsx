@@ -22,6 +22,9 @@ export type MenuItemFormState = {
   /** New image file to send as multipart field `image`. */
   imageFile: File | null;
   available: boolean;
+  ingredients: string;
+  prepMinutes: string;
+  mustTry: boolean;
 };
 
 type MenuItemDialogProps = {
@@ -44,6 +47,9 @@ const EMPTY_FORM: MenuItemFormState = {
   imageUrl: "",
   imageFile: null,
   available: true,
+  ingredients: "",
+  prepMinutes: "15",
+  mustTry: false,
 };
 
 export function MenuItemDialog({
@@ -149,6 +155,36 @@ export function MenuItemDialog({
               value={safeForm.description}
               onChange={(e) => onFormChange({ description: e.target.value })}
               placeholder="Optional"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="mi-ingredients">Items used</Label>
+            <Textarea
+              id="mi-ingredients"
+              value={safeForm.ingredients}
+              onChange={(e) => onFormChange({ ingredients: e.target.value })}
+              placeholder={"One ingredient per line\nPaneer\nTomato\nCream"}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="mi-prep">Prep time (minutes)</Label>
+            <Input
+              id="mi-prep"
+              inputMode="numeric"
+              value={safeForm.prepMinutes}
+              onChange={(e) => onFormChange({ prepMinutes: e.target.value })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border/60 bg-muted/30 p-4">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">Must try</div>
+              <div className="text-xs text-muted-foreground">
+                Show this dish on the guest must-try list
+              </div>
+            </div>
+            <Switch
+              checked={safeForm.mustTry}
+              onCheckedChange={(checked) => onFormChange({ mustTry: checked })}
             />
           </div>
           <div className="flex items-center justify-between gap-4 rounded-xl border border-border/60 bg-muted/30 p-4">

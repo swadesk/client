@@ -12,31 +12,31 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useGuestLang } from "@/components/features/qr/guest-language";
+import type { LoyaltyPreview } from "@/types/guest-order";
 
-/**
- * Ask the API to merge this cart into the table’s open order/bill when one exists.
- * Set `NEXT_PUBLIC_OMIT_CUSTOMER_ORDER_MERGE_FLAG=true` only if your backend rejects
- * unknown JSON keys (then implement merge without requiring this field — see docs).
- */
 const omitCustomerOrderMergeFlag =
   process.env.NEXT_PUBLIC_OMIT_CUSTOMER_ORDER_MERGE_FLAG === "true";
 
 type CartDrawerProps = {
-  /** Authoritative venue for checkout (from QR URL). Overrides persisted store for API calls. */
   orderingRestaurantId: string;
-  /** Value for `tableCode` on `POST /api/customer/order` (from table picker / QR segment). */
   orderingTableCode: string;
+  onOrderPlaced?: (placed: { orderId: string; guestToken: string }) => void;
 };
 
 export function CartDrawer({
   orderingRestaurantId,
   orderingTableCode,
+  onOrderPlaced,
 }: CartDrawerProps) {
+  const { t } = useGuestLang();
   const { lines, couponCode, setCouponCode, addItem, decItem, clear } = useCartStore();
   const idempotencyKeyRef = React.useRef<string | null>(null);
   const rid = orderingRestaurantId.trim();
   const tcode = orderingTableCode.trim();
   const hasTableId = Boolean(tcode);
+  const [open, setOpen] = React.useState(false);
+  const [step, setStep] = React.useState<"items" | "details">("items");
 
   const [appliedCoupon, setAppliedCoupon] = React.useState<{
     code: string;
@@ -45,7 +45,9 @@ export function CartDrawer({
   const [customerName, setCustomerName] = React.useState("");
   const [customerPhone, setCustomerPhone] = React.useState("");
   const [customerEmail, setCustomerEmail] = React.useState("");
+  const [loyalty, setLoyalty] = React.useState<LoyaltyPreview | null>(null);
   const subtotal = cartSubtotalCents(lines);
+  const phoneOk = /^\d{10}$/.test(customerPhone);
 
   const validateCoupon = useMutation({
     mutationFn: () =>
@@ -74,7 +76,36 @@ export function CartDrawer({
     setCouponCode("");
   };
 
-  const totalCents = appliedCoupon ? Math.max(0, subtotal - appliedCoupon.discountCents) : subtotal;
+  React.useEffect(() => {
+    if (step !== "details" || !phoneOk || subtotal <= 0) {
+      setLoyalty(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void api.customer
+        .previewLoyalty({
+          restaurantId: rid,
+          phone: customerPhone,
+          subtotalCents: subtotal,
+          tableCode: tcode,
+        })
+        .then((res) => {
+          if (!cancelled) setLoyalty(res);
+        })
+        .catch(() => {
+          if (!cancelled) setLoyalty(null);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [step, phoneOk, customerPhone, subtotal, rid, tcode]);
+
+  const couponOff = appliedCoupon?.discountCents ?? 0;
+  const loyaltyOff = loyalty?.discountCents ?? 0;
+  const totalCents = Math.max(0, subtotal - couponOff - loyaltyOff);
 
   const prevSubtotalRef = React.useRef(subtotal);
   React.useEffect(() => {
@@ -89,8 +120,8 @@ export function CartDrawer({
       const name = customerName.trim();
       const phone = customerPhone.trim();
       const email = customerEmail.trim();
-      if (phone && !/^\d{10}$/.test(phone)) {
-        throw new Error("Enter a valid 10-digit phone number");
+      if (!/^\d{10}$/.test(phone)) {
+        throw new Error(t("needPhone"));
       }
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error("Enter a valid email address");
@@ -120,6 +151,9 @@ export function CartDrawer({
       idempotencyKeyRef.current = null;
       setAppliedCoupon(null);
       clear();
+      setOpen(false);
+      setStep("items");
+      if (res.guestToken) onOrderPlaced?.({ orderId: res.orderId, guestToken: res.guestToken });
     },
     onError: (e) => {
       const err = e as ApiError;
@@ -145,8 +179,19 @@ export function CartDrawer({
 
   const lineCount = lines.reduce((s, l) => s + l.qty, 0);
 
+  const bump = (itemId: string, name: string, priceCents: number) => {
+    const result = addItem({ id: itemId, name, priceCents });
+    if (!result.added) toast.message(t("maxQty"));
+  };
+
   return (
-    <Sheet>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setStep("items");
+      }}
+    >
       <SheetTrigger
         className={cn(
           "inline-flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-primary/20 bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-12px_hsl(var(--primary)/0.55)] transition-all",
@@ -154,11 +199,11 @@ export function CartDrawer({
         )}
       >
         <ShoppingBag className="size-[18px]" />
-        <span>Cart</span>
+        <span>{t("cart")}</span>
         <span className="rounded-full bg-primary-foreground/15 px-2 py-0.5 text-xs tabular-nums">
           {lineCount}
         </span>
-        <span className="ml-auto font-bold tabular-nums">{formatMoneyFromCents(totalCents)}</span>
+        <span className="ml-auto font-bold tabular-nums">{formatMoneyFromCents(subtotal)}</span>
       </SheetTrigger>
       <SheetContent
         side="right"
@@ -166,21 +211,20 @@ export function CartDrawer({
         showCloseButton
       >
         <SheetHeader className="shrink-0 border-b border-black/[0.06] px-5 py-4 pr-12 text-left dark:border-white/[0.08]">
-          <SheetTitle className="text-lg font-medium tracking-tight">Your cart</SheetTitle>
-          <p className="text-[13px] font-normal text-muted-foreground">
-            Review items and place your order. Payment is collected after service (post-paid) — no UPI
-            checkout here.
-          </p>
+          <SheetTitle className="text-lg font-medium tracking-tight">
+            {step === "items" ? t("yourCart") : t("customerDetails")}
+          </SheetTitle>
+          <p className="text-[13px] font-normal text-muted-foreground">{t("cartHint")}</p>
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {lines.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-10 text-center">
               <ShoppingBag className="mx-auto size-8 text-muted-foreground/70" />
-              <p className="mt-3 text-sm font-medium text-foreground">Your cart is empty</p>
-              <p className="mt-1 text-sm text-muted-foreground">Add dishes from the menu to continue.</p>
+              <p className="mt-3 text-sm font-medium text-foreground">{t("emptyTitle")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("emptyBody")}</p>
             </div>
-          ) : (
+          ) : step === "items" ? (
             <div className="space-y-4">
               <div className="space-y-2">
                 {lines.map((l) => (
@@ -213,9 +257,7 @@ export function CartDrawer({
                         variant="secondary"
                         size="icon-sm"
                         className="size-8"
-                        onClick={() =>
-                          addItem({ id: l.itemId, name: l.name, priceCents: l.priceCents })
-                        }
+                        onClick={() => bump(l.itemId, l.name, l.priceCents)}
                         aria-label="Increase quantity"
                       >
                         <Plus className="size-3.5" />
@@ -224,11 +266,25 @@ export function CartDrawer({
                   </div>
                 ))}
               </div>
-
+              <div className="rounded-xl border border-black/[0.04] bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-white/[0.06]">
+                <div className="flex justify-between text-base font-semibold text-foreground">
+                  <span>{t("total")}</span>
+                  <span className="tabular-nums">{formatMoneyFromCents(subtotal)}</span>
+                </div>
+                <Button type="button" className="mt-4 w-full" size="lg" onClick={() => setStep("details")}>
+                  {t("continue")}
+                </Button>
+                <Button type="button" className="mt-2 w-full" variant="outline" onClick={() => clear()}>
+                  {t("clearCart")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
               <div className="rounded-xl border border-black/[0.04] bg-muted/40 p-4 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <Ticket className="size-4 text-primary" />
-                  Coupon
+                  {t("coupon")}
                 </div>
                 {appliedCoupon ? (
                   <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
@@ -264,25 +320,25 @@ export function CartDrawer({
                       disabled={!couponCode.trim() || validateCoupon.isPending}
                       onClick={() => validateCoupon.mutate()}
                     >
-                      {validateCoupon.isPending ? "…" : "Apply"}
+                      {validateCoupon.isPending ? "…" : t("apply")}
                     </Button>
                   </div>
                 )}
               </div>
 
               <div className="rounded-xl border border-black/[0.04] bg-muted/20 p-4 dark:border-white/[0.06]">
-                <div className="text-sm font-medium text-foreground">Customer details</div>
+                <div className="text-sm font-medium text-foreground">{t("customerDetails")}</div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <Input
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Name (optional)"
+                    placeholder={t("namePh")}
                     autoComplete="name"
                   />
                   <Input
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Phone (10 digits)"
+                    onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    placeholder={t("phonePh")}
                     inputMode="numeric"
                     autoComplete="tel"
                   />
@@ -292,30 +348,48 @@ export function CartDrawer({
                   type="email"
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="Email (optional)"
+                  placeholder={t("emailPh")}
                   autoComplete="email"
                 />
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                  {loyalty
+                    ? loyalty.sameVisit
+                      ? t("sameVisit")
+                      : loyalty.eligible
+                        ? t("loyaltyApplied")
+                        : loyalty.visitNumber % 3 === 0
+                          ? t("loyaltyNeeds500")
+                          : t("loyaltyProgress", {
+                              visit: loyalty.visitNumber,
+                              until: 3 - (loyalty.visitNumber % 3),
+                            })
+                    : t("loyaltyHint")}
+                </p>
               </div>
 
               <div className="rounded-xl border border-black/[0.04] bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-white/[0.06]">
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
+                    <span className="text-muted-foreground">{t("subtotal")}</span>
                     <span className="font-semibold tabular-nums text-foreground">
                       {formatMoneyFromCents(subtotal)}
                     </span>
                   </div>
                   {appliedCoupon ? (
                     <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                      <span>Discount</span>
-                      <span className="tabular-nums">
-                        −{formatMoneyFromCents(appliedCoupon.discountCents)}
-                      </span>
+                      <span>{t("discount")}</span>
+                      <span className="tabular-nums">−{formatMoneyFromCents(couponOff)}</span>
+                    </div>
+                  ) : null}
+                  {loyaltyOff > 0 ? (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                      <span>{t("loyaltyOff")}</span>
+                      <span className="tabular-nums">−{formatMoneyFromCents(loyaltyOff)}</span>
                     </div>
                   ) : null}
                   <Separator className="my-1" />
                   <div className="flex justify-between text-base font-semibold text-foreground">
-                    <span>Total</span>
+                    <span>{t("totalAfter")}</span>
                     <span className="tabular-nums">{formatMoneyFromCents(totalCents)}</span>
                   </div>
                 </div>
@@ -323,17 +397,19 @@ export function CartDrawer({
                   type="button"
                   className="mt-4 w-full"
                   size="lg"
-                  disabled={place.isPending || lines.length === 0 || !hasTableId}
+                  disabled={place.isPending || lines.length === 0 || !hasTableId || !phoneOk}
                   onClick={() => place.mutate()}
                 >
                   {!hasTableId
-                    ? "Select table to place order"
-                    : place.isPending
-                      ? "Placing order…"
-                      : "Place order"}
+                    ? t("needTable")
+                    : !phoneOk
+                      ? t("needPhone")
+                      : place.isPending
+                        ? t("placing")
+                        : t("placeOrder")}
                 </Button>
-                <Button type="button" className="mt-2 w-full" variant="outline" onClick={() => clear()}>
-                  Clear cart
+                <Button type="button" className="mt-2 w-full" variant="outline" onClick={() => setStep("items")}>
+                  {t("back")}
                 </Button>
               </div>
             </div>

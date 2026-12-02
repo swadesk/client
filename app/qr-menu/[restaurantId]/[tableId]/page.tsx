@@ -7,13 +7,18 @@ import { VenueBrandingLogo } from "@/components/branding/venue-branding-logo";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useCartStore } from "@/store/cart-store";
+import { AddedPop } from "@/components/features/qr/added-pop";
+import { ALL_CATEGORY_ID, CategoryNav } from "@/components/features/qr/category-nav";
+import { GuestLanguageProvider, useGuestLang } from "@/components/features/qr/guest-language";
+import { LanguageToggle } from "@/components/features/qr/language-toggle";
 import { QrMenuItemRow } from "@/components/features/qr/menu-item-row";
+import { MyOrderScreen } from "@/components/features/qr/my-order-screen";
 import { CartDrawer } from "@/components/features/qr/cart-drawer";
+import { readGuestOrder, saveGuestOrder, type GuestOrderSession } from "@/lib/guest-order";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { qk } from "@/lib/query-keys";
 import { EmptyState } from "@/components/shared/empty-state";
 import { QueryState, QrMenuSkeleton } from "@/components/shared/query-state";
-import { cn } from "@/lib/utils";
 import { normalizeAdminMenuPayload } from "@/lib/menu-normalize";
 import { filterCategoriesForQrMenu, filterItemsForQrMenu } from "@/lib/qr-menu-guest";
 import { qrThemeFromHex, qrThemeFromLogoUrl, type QrVenueThemeCssVars } from "@/lib/qr-venue-theme";
@@ -92,13 +97,15 @@ function QrMenuTopBar({
   restaurantName,
   venueLogoUrl,
   location,
+  extra,
 }: {
   restaurantName: string;
   venueLogoUrl?: string | null;
   location?: React.ReactNode;
+  extra?: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex h-11 max-w-lg items-center gap-2 px-3 sm:px-4">
+    <div className="mx-auto flex h-12 max-w-lg items-center gap-2 px-3 sm:px-4">
       <div className="flex h-7 max-w-[6.5rem] shrink-0 items-center">
         <VenueBrandingLogo
           logoUrl={venueLogoUrl}
@@ -111,9 +118,23 @@ function QrMenuTopBar({
       <h1 className="min-w-0 flex-1 truncate text-sm font-semibold leading-none tracking-tight text-foreground">
         {restaurantName}
       </h1>
+      {extra}
       {location}
+      <LanguageToggle />
     </div>
   );
+}
+
+function pickOffer(data: unknown): { title: string; body: string } | null {
+  if (!data || typeof data !== "object") return null;
+  const offer = (data as { offer?: unknown }).offer;
+  if (!offer || typeof offer !== "object") return null;
+  const row = offer as { title?: unknown; body?: unknown; published?: unknown };
+  if (row.published === false) return null;
+  const title = typeof row.title === "string" ? row.title.trim() : "";
+  const body = typeof row.body === "string" ? row.body.trim() : "";
+  if (!title && !body) return null;
+  return { title, body };
 }
 
 function isLocalDevHost(hostname: string): boolean {
@@ -275,17 +296,41 @@ function QrMenuPageInner() {
     return found?.label ?? formatTableLabelFromId(effectiveTableId);
   }, [tableOptions, effectiveTableId]);
 
-  const [activeCategoryId, setActiveCategoryId] = React.useState("");
+  const { t } = useGuestLang();
+  const [activeCategoryId, setActiveCategoryId] = React.useState(ALL_CATEGORY_ID);
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
+  const [guestSession, setGuestSession] = React.useState<GuestOrderSession | null>(null);
+  const [showOrder, setShowOrder] = React.useState(false);
+  const offer = React.useMemo(() => pickOffer(data), [data]);
 
   React.useEffect(() => {
-    if (categories.length) {
-      setActiveCategoryId((prev) =>
-        prev && categories.some((c) => c.id === prev) ? prev : categories[0]!.id,
-      );
+    const saved = readGuestOrder();
+    if (
+      saved &&
+      saved.restaurantId === restaurantId &&
+      saved.tableCode === tableCodeForOrder
+    ) {
+      setGuestSession(saved);
+      setShowOrder(true);
+      return;
     }
-  }, [categories]);
+    setShowOrder(false);
+  }, [restaurantId, tableCodeForOrder]);
 
-  const filtered = items.filter((i) => i.categoryId === activeCategoryId);
+  const filtered =
+    activeCategoryId === ALL_CATEGORY_ID
+      ? items
+      : items.filter((i) => i.categoryId === activeCategoryId);
+
+  const orderSwitch = guestSession ? (
+    <button
+      type="button"
+      className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary"
+      onClick={() => setShowOrder((open) => !open)}
+    >
+      {showOrder ? t("orderMore") : t("myOrder")}
+    </button>
+  ) : null;
 
   const locationControl = allowTablePicker ? (
     <Select value={pickerTableId} onValueChange={(value) => setPickerTableId(value ?? "")}>
@@ -350,40 +395,40 @@ function QrMenuPageInner() {
           restaurantName={restaurantName}
           venueLogoUrl={venueLogoUrl}
           location={locationControl}
+          extra={orderSwitch}
         />
-        {categories.length > 0 ? (
-          <div
-            className="mx-auto max-w-lg overflow-x-auto overscroll-x-contain px-3 pb-2 [scrollbar-width:none] [touch-action:pan-x] sm:px-4 [&::-webkit-scrollbar]:hidden"
-            style={{ WebkitOverflowScrolling: "touch" }}
-          >
-            <div
-              role="tablist"
-              aria-label="Menu categories"
-              className="flex w-max flex-nowrap items-center gap-1.5"
-            >
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={c.id === activeCategoryId}
-                  className={cn(
-                    "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2",
-                    c.id === activeCategoryId
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-muted/50",
-                  )}
-                  onClick={() => setActiveCategoryId(c.id)}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
+        {offer && !showOrder ? (
+          <div className="border-b border-primary/20 bg-primary/10 px-4 py-2.5 text-center">
+            {offer.title ? <p className="text-sm font-semibold text-foreground">{offer.title}</p> : null}
+            {offer.body ? <p className="text-xs text-muted-foreground">{offer.body}</p> : null}
           </div>
+        ) : null}
+        {!showOrder && categories.length > 0 ? (
+          <CategoryNav
+            categories={categories}
+            items={items}
+            activeId={activeCategoryId}
+            onSelect={setActiveCategoryId}
+            onPickItem={(categoryId, itemId) => {
+              setActiveCategoryId(categoryId);
+              setExpandedId(itemId);
+              window.setTimeout(() => {
+                document.getElementById(`dish-${itemId}`)?.scrollIntoView({ block: "nearest" });
+              }, 50);
+            }}
+          />
         ) : null}
       </header>
 
+      {showOrder && guestSession ? (
+        <MyOrderScreen
+          orderId={guestSession.orderId}
+          guestToken={guestSession.guestToken}
+          categories={categories}
+          items={items}
+          onOrderMore={() => setShowOrder(false)}
+        />
+      ) : (
       <main className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-hidden px-3 pt-2.5 sm:px-4">
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]">
           <QueryState
@@ -404,18 +449,43 @@ function QrMenuPageInner() {
           >
             <div className="grid grid-cols-2 content-start gap-2.5 sm:gap-3">
               {filtered.map((item) => (
-                <QrMenuItemRow key={item.id} item={item} />
+                <QrMenuItemRow
+                  key={item.id}
+                  item={item}
+                  expanded={expandedId === item.id}
+                  onToggle={() =>
+                    setExpandedId((current) => (current === item.id ? null : item.id))
+                  }
+                />
               ))}
             </div>
           </QueryState>
         </div>
       </main>
+      )}
 
+      {!showOrder ? (
       <div className="shrink-0 border-t border-black/[0.08] bg-background/95 backdrop-blur-xl dark:border-white/[0.09]">
         <div className="mx-auto max-w-lg px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
-          <CartDrawer orderingRestaurantId={restaurantId} orderingTableCode={tableCodeForOrder} />
+          <CartDrawer
+            orderingRestaurantId={restaurantId}
+            orderingTableCode={tableCodeForOrder}
+            onOrderPlaced={({ orderId, guestToken }) => {
+              const session = {
+                restaurantId,
+                tableCode: tableCodeForOrder,
+                orderId,
+                guestToken,
+              };
+              saveGuestOrder(session);
+              setGuestSession(session);
+              setShowOrder(true);
+            }}
+          />
         </div>
       </div>
+      ) : null}
+      <AddedPop />
     </div>
   );
 }
@@ -433,8 +503,10 @@ function QrMenuSuspenseFallback() {
 
 export default function QrMenuPage() {
   return (
-    <Suspense fallback={<QrMenuSuspenseFallback />}>
-      <QrMenuPageInner />
-    </Suspense>
+    <GuestLanguageProvider>
+      <Suspense fallback={<QrMenuSuspenseFallback />}>
+        <QrMenuPageInner />
+      </Suspense>
+    </GuestLanguageProvider>
   );
 }

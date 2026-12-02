@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { MenuItem } from "@/types/menu";
 
+export const MAX_ITEM_QTY = 10;
+
 export type CartLine = {
   itemId: string;
   name: string;
@@ -9,16 +11,26 @@ export type CartLine = {
   qty: number;
 };
 
+export type AddedPop = {
+  name: string;
+  qty: number;
+  nonce: number;
+};
+
+type AddResult = { added: true; qty: number } | { added: false; reason: "max" };
+
 type CartState = {
   restaurantId: string | null;
   tableId: string | null;
   couponCode: string;
   lines: CartLine[];
+  lastAdded: AddedPop | null;
   setContext: (restaurantId: string, tableId: string) => void;
   setCouponCode: (code: string) => void;
-  addItem: (item: Pick<MenuItem, "id" | "name" | "priceCents">) => void;
+  addItem: (item: Pick<MenuItem, "id" | "name" | "priceCents">) => AddResult;
   decItem: (itemId: string) => void;
   removeItem: (itemId: string) => void;
+  clearLastAdded: () => void;
   clear: () => void;
 };
 
@@ -29,31 +41,37 @@ export const useCartStore = create<CartState>()(
       tableId: null,
       couponCode: "",
       lines: [],
+      lastAdded: null,
       setContext: (restaurantId, tableId) =>
         set({ restaurantId, tableId }),
       setCouponCode: (couponCode) => set({ couponCode }),
       addItem: (item) => {
         const { lines } = get();
         const existing = lines.find((l) => l.itemId === item.id);
+        if (existing && existing.qty >= MAX_ITEM_QTY) {
+          return { added: false, reason: "max" };
+        }
+        const qty = existing ? existing.qty + 1 : 1;
         if (existing) {
           set({
-            lines: lines.map((l) =>
-              l.itemId === item.id ? { ...l, qty: l.qty + 1 } : l,
-            ),
+            lines: lines.map((l) => (l.itemId === item.id ? { ...l, qty } : l)),
+            lastAdded: { name: item.name, qty, nonce: Date.now() },
           });
-          return;
+        } else {
+          set({
+            lines: [
+              ...lines,
+              {
+                itemId: item.id,
+                name: item.name,
+                priceCents: item.priceCents,
+                qty: 1,
+              },
+            ],
+            lastAdded: { name: item.name, qty: 1, nonce: Date.now() },
+          });
         }
-        set({
-          lines: [
-            ...lines,
-            {
-              itemId: item.id,
-              name: item.name,
-              priceCents: item.priceCents,
-              qty: 1,
-            },
-          ],
-        });
+        return { added: true, qty };
       },
       decItem: (itemId) => {
         const { lines } = get();
@@ -71,6 +89,7 @@ export const useCartStore = create<CartState>()(
       },
       removeItem: (itemId) =>
         set((s) => ({ lines: s.lines.filter((l) => l.itemId !== itemId) })),
+      clearLastAdded: () => set({ lastAdded: null }),
       clear: () =>
         set({
           couponCode: "",

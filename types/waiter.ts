@@ -15,4 +15,8 @@ export type Waiter = {
   assignedTables: number;
   /** IDs of tables assigned to this waiter (computed from tables). */
   assignedTableIds: string[];
+  /** Average guest rating for this waiter, 1–5. */
+  ratingAvg?: number | null;
+  ratingCount?: number;
+  latestComment?: string | null;
 };

@@ -17,6 +17,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { canAccessRouteForUser } from "@/components/layout/nav-items";
 import { getPostAuthRedirectPath } from "@/lib/auth-routing";
 import { EmptyState } from "@/components/shared/empty-state";
+import { OfferBannerCard } from "@/components/features/settings/offer-banner-card";
 import { OrderingHoursCard } from "@/components/features/settings/ordering-hours-card";
 import { qk } from "@/lib/query-keys";
 
@@ -185,6 +186,14 @@ export default function SettingsPage() {
             </p>
           </CardContent>
         </Card>
+
+        <OfferBannerCard
+          title={settings?.offerTitle ?? ""}
+          body={settings?.offerBody ?? ""}
+          published={settings?.offerPublished ?? false}
+          saving={updateMutation.isPending}
+          onSave={(patch) => updateMutation.mutate(patch)}
+        />
 
         <OrderingHoursCard
           orderingEnabled={settings?.orderingEnabled ?? true}
