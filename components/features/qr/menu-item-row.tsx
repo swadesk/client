@@ -48,7 +48,7 @@ export function QrMenuItemRow({
     <div
       id={`dish-${item.id}`}
       className={cn(
-        "group relative isolate w-full overflow-hidden rounded-2xl border border-black/[0.08] bg-muted shadow-card transition-shadow duration-300 dark:border-white/[0.1]",
+        "group relative isolate w-full min-w-0 overflow-hidden rounded-2xl border border-black/[0.08] bg-muted shadow-card transition-shadow duration-300 dark:border-white/[0.1]",
         "hover:shadow-card-hover",
         !item.available && !expanded && "opacity-55",
       )}
@@ -85,38 +85,41 @@ export function QrMenuItemRow({
                 type="button"
                 onClick={add}
                 className={cn(
-                  "flex size-14 items-center justify-center rounded-full text-white transition-transform",
+                  "flex size-11 items-center justify-center rounded-full text-white transition-transform",
                   glassControls,
                   "hover:bg-black/55 active:scale-95 supports-[backdrop-filter]:hover:bg-black/40",
                 )}
                 aria-label={`${t("added")} ${item.name}`}
               >
-                <Plus className="size-7 stroke-[2.75]" aria-hidden />
+                <Plus className="size-6 stroke-[2.75]" aria-hidden />
               </button>
             ) : (
               <div
-                className={cn("flex h-11 items-stretch overflow-hidden rounded-full", glassControls)}
+                className={cn(
+                  "flex h-9 max-w-[calc(100%-0.5rem)] items-stretch overflow-hidden rounded-full",
+                  glassControls,
+                )}
                 role="group"
                 aria-label={item.name}
               >
                 <button
                   type="button"
                   onClick={() => decItem(item.id)}
-                  className="flex size-11 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:bg-white/20"
+                  className="flex size-9 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:bg-white/20"
                   aria-label={item.name}
                 >
-                  <Minus className="size-5 stroke-[2.5]" aria-hidden />
+                  <Minus className="size-4 stroke-[2.5]" aria-hidden />
                 </button>
-                <span className="flex min-w-9 shrink-0 items-center justify-center border-x border-white/30 bg-black/20 px-1.5 text-sm font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+                <span className="flex min-w-7 shrink-0 items-center justify-center border-x border-white/30 bg-black/20 px-1 text-sm font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                   {qtyInCart}
                 </span>
                 <button
                   type="button"
                   onClick={add}
-                  className="flex size-11 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:bg-white/20"
+                  className="flex size-9 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:bg-white/20"
                   aria-label={item.name}
                 >
-                  <Plus className="size-5 stroke-[2.5]" aria-hidden />
+                  <Plus className="size-4 stroke-[2.5]" aria-hidden />
                 </button>
               </div>
             )}

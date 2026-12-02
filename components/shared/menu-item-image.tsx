@@ -65,7 +65,7 @@ export function MenuItemImage({
       <img
         src={effective}
         alt={alt}
-        className={cn("h-full w-full object-cover", className)}
+        className={cn("absolute inset-0 h-full w-full object-cover", className)}
         sizes={sizes ?? "(max-width: 768px) 100vw, 33vw"}
         onError={() => setStep((current) => (current + 1 < chain.length ? current + 1 : current))}
       />

@@ -22,7 +22,8 @@ import { QueryState, QrMenuSkeleton } from "@/components/shared/query-state";
 import { normalizeAdminMenuPayload } from "@/lib/menu-normalize";
 import { filterCategoriesForQrMenu, filterItemsForQrMenu } from "@/lib/qr-menu-guest";
 import { qrThemeFromHex, qrThemeFromLogoUrl, type QrVenueThemeCssVars } from "@/lib/qr-venue-theme";
-import { Clock3, MapPin } from "lucide-react";
+import { PromoSlider } from "@/components/features/qr/promo-slider";
+import { Clock3, MapPin, Megaphone } from "lucide-react";
 
 type QrTableOption = {
   id: string;
@@ -105,24 +106,59 @@ function QrMenuTopBar({
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex h-12 max-w-lg items-center gap-2 px-3 sm:px-4">
-      <div className="flex h-7 max-w-[6.5rem] shrink-0 items-center">
-        <VenueBrandingLogo
-          logoUrl={venueLogoUrl}
-          height={28}
-          compact
-          className="!h-7 !max-h-7 !w-auto !max-w-[6.5rem] object-contain object-left"
-          alt={`${restaurantName} logo`}
-        />
+    <div className="mx-auto w-full min-w-0 max-w-lg px-3 py-2 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="flex h-7 max-w-[5.25rem] shrink-0 items-center">
+          <VenueBrandingLogo
+            logoUrl={venueLogoUrl}
+            height={28}
+            compact
+            className="!h-7 !max-h-7 !w-auto !max-w-[5.25rem] object-contain object-left"
+            alt={`${restaurantName} logo`}
+          />
+        </div>
+        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold leading-tight tracking-tight text-foreground">
+          {restaurantName}
+        </h1>
+        <LanguageToggle />
       </div>
-      <h1 className="min-w-0 flex-1 truncate text-sm font-semibold leading-none tracking-tight text-foreground">
-        {restaurantName}
-      </h1>
-      {extra}
-      {location}
-      <LanguageToggle />
+      <div className="mt-1.5 flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">{location}</div>
+        {extra}
+      </div>
     </div>
   );
+}
+
+function GuestOfferBanner({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="border-t border-primary/20 bg-primary/10">
+      <div className="mx-auto flex w-full min-w-0 max-w-lg items-start gap-2 px-3 py-2 sm:px-4">
+        <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          {title ? (
+            <p className="truncate text-[13px] font-semibold leading-tight text-foreground">{title}</p>
+          ) : null}
+          {body ? (
+            <p className="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-foreground/80">{body}</p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function pickSlider(data: unknown): string[] {
+  if (!data || typeof data !== "object") return [];
+  const slider = (data as { slider?: unknown }).slider;
+  if (!slider || typeof slider !== "object") return [];
+  const images = (slider as { images?: unknown }).images;
+  if (!Array.isArray(images)) return [];
+  return images
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .slice(0, 6);
 }
 
 function pickOffer(data: unknown): { title: string; body: string } | null {
@@ -302,6 +338,7 @@ function QrMenuPageInner() {
   const [guestSession, setGuestSession] = React.useState<GuestOrderSession | null>(null);
   const [showOrder, setShowOrder] = React.useState(false);
   const offer = React.useMemo(() => pickOffer(data), [data]);
+  const sliderImages = React.useMemo(() => pickSlider(data), [data]);
 
   React.useEffect(() => {
     const saved = readGuestOrder();
@@ -337,10 +374,10 @@ function QrMenuPageInner() {
       <SelectTrigger
         size="sm"
         aria-label="Room or table"
-        className="h-7 w-auto max-w-[7rem] shrink-0 gap-1 overflow-hidden rounded-full border-black/[0.08] bg-muted/70 px-2 text-[11px] font-semibold shadow-none dark:border-white/10 dark:bg-muted/50"
+        className="!h-8 !w-auto !min-w-0 !max-w-full justify-start gap-1 overflow-hidden rounded-full border-black/[0.08] bg-muted/70 px-2.5 text-xs font-semibold shadow-none dark:border-white/10 dark:bg-muted/50"
       >
         <MapPin className="size-3.5 shrink-0 text-primary" aria-hidden />
-        <span className="min-w-0 truncate">{selectedTableLabel}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{selectedTableLabel}</span>
       </SelectTrigger>
       <SelectContent align="end">
         {tableOptions.map((table) => (
@@ -351,7 +388,7 @@ function QrMenuPageInner() {
       </SelectContent>
     </Select>
   ) : (
-    <p className="inline-flex h-7 max-w-[7rem] shrink-0 items-center gap-1 rounded-full bg-muted/80 px-2 text-[11px] font-semibold text-foreground dark:bg-muted/50">
+    <p className="inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full bg-muted/80 px-2.5 text-xs font-semibold text-foreground dark:bg-muted/50">
       <MapPin className="size-3.5 shrink-0 text-primary" aria-hidden />
       <span className="truncate">{selectedTableLabel}</span>
     </p>
@@ -360,10 +397,10 @@ function QrMenuPageInner() {
   if (!isLoading && !isError && !menuShapeInvalid && data && !acceptingOrders) {
     return (
       <div
-        className="relative flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-background text-foreground"
+        className="relative flex h-[100dvh] max-h-[100dvh] min-w-0 flex-col overflow-hidden bg-background text-foreground"
         style={themeStyle}
       >
-        <header className="shrink-0 border-b border-black/[0.07] bg-background pt-[env(safe-area-inset-top)] dark:border-white/[0.09]">
+        <header className="w-full min-w-0 shrink-0 overflow-x-clip border-b border-black/[0.07] bg-background pt-[env(safe-area-inset-top)] dark:border-white/[0.09]">
           <QrMenuTopBar
             restaurantName={restaurantName}
             venueLogoUrl={venueLogoUrl}
@@ -387,22 +424,17 @@ function QrMenuPageInner() {
 
   return (
     <div
-      className="relative flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-background text-foreground"
+      className="relative flex h-[100dvh] max-h-[100dvh] min-w-0 flex-col overflow-hidden bg-background text-foreground"
       style={themeStyle}
     >
-      <header className="z-30 shrink-0 border-b border-black/[0.07] bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/[0.09]">
+      <header className="z-30 w-full min-w-0 shrink-0 overflow-x-clip border-b border-black/[0.07] bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/[0.09]">
         <QrMenuTopBar
           restaurantName={restaurantName}
           venueLogoUrl={venueLogoUrl}
           location={locationControl}
           extra={orderSwitch}
         />
-        {offer && !showOrder ? (
-          <div className="border-b border-primary/20 bg-primary/10 px-4 py-2.5 text-center">
-            {offer.title ? <p className="text-sm font-semibold text-foreground">{offer.title}</p> : null}
-            {offer.body ? <p className="text-xs text-muted-foreground">{offer.body}</p> : null}
-          </div>
-        ) : null}
+        {offer && !showOrder ? <GuestOfferBanner title={offer.title} body={offer.body} /> : null}
         {!showOrder && categories.length > 0 ? (
           <CategoryNav
             categories={categories}
@@ -429,8 +461,9 @@ function QrMenuPageInner() {
           onOrderMore={() => setShowOrder(false)}
         />
       ) : (
-      <main className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-hidden px-3 pt-2.5 sm:px-4">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]">
+      <main className="mx-auto flex min-h-0 w-full min-w-0 max-w-lg flex-1 flex-col overflow-hidden px-3 pt-2.5 sm:px-4">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]">
+          {sliderImages.length > 0 ? <PromoSlider images={sliderImages} /> : null}
           <QueryState
             isLoading={isLoading}
             isError={isError || menuShapeInvalid}
@@ -447,7 +480,7 @@ function QrMenuPageInner() {
               />
             }
           >
-            <div className="grid grid-cols-2 content-start gap-2.5 sm:gap-3">
+            <div className="grid min-w-0 grid-cols-2 content-start gap-2.5 sm:gap-3">
               {filtered.map((item) => (
                 <QrMenuItemRow
                   key={item.id}

@@ -88,7 +88,7 @@ export default function SettingsPage() {
       {isLoading ? (
         <div className="h-48 animate-pulse rounded-2xl bg-muted" />
       ) : (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="overflow-hidden rounded-2xl border border-black/[0.04] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-white/[0.06] dark:bg-white/[0.03]">
           <CardHeader>
             <CardTitle className="text-lg">Payments</CardTitle>
@@ -188,9 +188,12 @@ export default function SettingsPage() {
         </Card>
 
         <OfferBannerCard
+          restaurantId={restaurantId}
           title={settings?.offerTitle ?? ""}
           body={settings?.offerBody ?? ""}
           published={settings?.offerPublished ?? false}
+          sliderEnabled={settings?.sliderEnabled ?? false}
+          sliderImages={settings?.sliderImages ?? []}
           saving={updateMutation.isPending}
           onSave={(patch) => updateMutation.mutate(patch)}
         />

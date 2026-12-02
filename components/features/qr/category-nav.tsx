@@ -40,7 +40,7 @@ export function CategoryNav({
 
   return (
     <div
-      className="mx-auto max-w-lg overflow-x-auto overscroll-x-contain px-3 pb-2.5 [scrollbar-width:none] [touch-action:pan-x] sm:px-4 [&::-webkit-scrollbar]:hidden"
+      className="mx-auto w-full min-w-0 max-w-lg overflow-x-auto overscroll-x-contain px-3 pb-2 [scrollbar-width:none] [touch-action:pan-x] sm:px-4 [&::-webkit-scrollbar]:hidden"
       style={{ WebkitOverflowScrolling: "touch" }}
     >
       <div role="tablist" aria-label="Menu categories" className="flex w-max flex-nowrap items-center gap-2">
@@ -53,7 +53,7 @@ export function CategoryNav({
                 aria-selected={selected}
                 onClick={() => onSelect(filter.id)}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-5 py-3 text-base font-semibold leading-none transition-colors",
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold leading-none transition-colors",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2",
                   selected
                     ? "bg-primary text-primary-foreground"

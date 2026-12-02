@@ -27,6 +27,10 @@ export type RestaurantMenuResponse = {
   /** Guest-facing closed copy when acceptingOrders is false. */
   closedMessage?: string | null;
   timezone?: string;
+  /** Published guest offer. Omitted or null when the venue has not published one. */
+  offer?: { title?: string | null; body?: string | null; published?: boolean } | null;
+  /** Swipeable promo images. Null when the slider is off or empty. */
+  slider?: { images?: string[] } | null;
   categories: MenuCategory[];
   items: MenuItem[];
 };
@@ -212,6 +216,8 @@ export type RestaurantSettings = {
   offerTitle?: string | null;
   offerBody?: string | null;
   offerPublished?: boolean;
+  sliderEnabled?: boolean;
+  sliderImages?: string[] | null;
 };
 export type AdminUpdateSettingsRequest = {
   restaurantId: string;
@@ -227,6 +233,8 @@ export type AdminUpdateSettingsRequest = {
   offerTitle?: string | null;
   offerBody?: string | null;
   offerPublished?: boolean;
+  sliderEnabled?: boolean;
+  sliderImages?: string[] | null;
 };
 
 /** Inventory update */
