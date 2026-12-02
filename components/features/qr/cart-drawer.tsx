@@ -252,7 +252,7 @@ export function CartDrawer({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-foreground">{l.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {formatMoneyFromCents(l.priceCents)} each
+                        {formatMoneyFromCents(l.priceCents)} {t("each")}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">

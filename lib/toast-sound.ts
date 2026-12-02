@@ -63,6 +63,72 @@ function pulse(ctx: AudioContext, start: number, freq: number, dur: number, peak
   osc.stop(start + dur + 0.03);
 }
 
+/**
+ * Compress, add a presence bump, then makeup gain so the alert sits near full scale
+ * instead of a quiet peak-and-fade.
+ */
+let alertBus: { ctx: AudioContext; input: GainNode } | null = null;
+
+function getAlertBus(ctx: AudioContext): GainNode {
+  if (alertBus && alertBus.ctx === ctx) return alertBus.input;
+  const input = ctx.createGain();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.knee.value = 3;
+  comp.ratio.value = 12;
+  comp.attack.value = 0.002;
+  comp.release.value = 0.05;
+  const presence = ctx.createBiquadFilter();
+  presence.type = "peaking";
+  presence.frequency.value = 2500;
+  presence.Q.value = 0.7;
+  presence.gain.value = 5;
+  const makeup = ctx.createGain();
+  makeup.gain.value = 2.4;
+  input.connect(comp);
+  comp.connect(presence);
+  presence.connect(makeup);
+  makeup.connect(ctx.destination);
+  alertBus = { ctx, input };
+  return input;
+}
+
+/** Square blip that stays loud for the whole note — the cheap-speaker POS timbre. */
+function posBlip(ctx: AudioContext, dest: AudioNode, start: number, freq: number, dur: number): void {
+  const fundamental = ctx.createOscillator();
+  const bite = ctx.createOscillator();
+  const fundamentalGain = ctx.createGain();
+  const biteGain = ctx.createGain();
+  const envelope = ctx.createGain();
+
+  fundamental.type = "square";
+  bite.type = "square";
+  fundamental.frequency.setValueAtTime(freq, start);
+  bite.frequency.setValueAtTime(freq * 2, start);
+  fundamentalGain.gain.value = 0.74;
+  biteGain.gain.value = 0.26;
+
+  const attackEnd = start + 0.006;
+  const holdEnd = start + Math.max(dur * 0.72, 0.02);
+  const releaseEnd = start + Math.max(dur, 0.05);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(1, attackEnd);
+  envelope.gain.setValueAtTime(1, Math.max(holdEnd, attackEnd + 0.008));
+  envelope.gain.exponentialRampToValueAtTime(0.0001, Math.max(releaseEnd, holdEnd + 0.016));
+
+  fundamental.connect(fundamentalGain);
+  bite.connect(biteGain);
+  fundamentalGain.connect(envelope);
+  biteGain.connect(envelope);
+  envelope.connect(dest);
+
+  const stopAt = releaseEnd + 0.03;
+  fundamental.start(start);
+  bite.start(start);
+  fundamental.stop(stopAt);
+  bite.stop(stopAt);
+}
+
 /** One loud two-note chime — used for ordinary toasts so they are actually audible. */
 function scheduleBeep(ctx: AudioContext, toastType: string): void {
   const t0 = ctx.currentTime + 0.01;
@@ -75,15 +141,28 @@ function scheduleBeep(ctx: AudioContext, toastType: string): void {
   pulse(ctx, t0 + 0.14, 1046, 0.24, 0.9);
 }
 
-/** Repeating doorbell for new orders and added items. Loud enough for a dining room. */
+/**
+ * Zomato-POS style new-order alert: a bright square-wave major arpeggio
+ * (C6–E6–G6–C7) fired three times so it carries across a noisy counter.
+ */
 function scheduleOrderAlert(ctx: AudioContext): void {
-  const t0 = ctx.currentTime + 0.01;
-  const ring = (offset: number) => {
-    pulse(ctx, t0 + offset, 784, 0.16, 0.92);
-    pulse(ctx, t0 + offset + 0.14, 1174, 0.24, 0.98);
-  };
-  ring(0);
-  ring(0.5);
+  const dest = getAlertBus(ctx);
+  const t0 = ctx.currentTime + 0.02;
+  const phrase: Array<[number, number]> = [
+    [1046.5, 0.09],
+    [1318.5, 0.09],
+    [1568.0, 0.09],
+    [2093.0, 0.16],
+  ];
+  const phraseGap = 0.14;
+  const phraseLen = phrase.reduce((sum, [, dur]) => sum + dur, 0) + phraseGap;
+  for (let burst = 0; burst < 3; burst++) {
+    let t = t0 + burst * phraseLen;
+    for (const [freq, dur] of phrase) {
+      posBlip(ctx, dest, t, freq, dur);
+      t += dur;
+    }
+  }
 }
 
 function runWhenAudible(ctx: AudioContext, play: () => void): void {
@@ -124,7 +203,7 @@ export function playToastSound(toastType?: string): void {
   runWhenAudible(ctx, () => scheduleBeep(ctx, type));
 }
 
-/** Loud repeating chime for order and team alerts managers must not miss. */
+/** Loud Zomato-style POS burst for order and team alerts managers must not miss. */
 export function playOrderAlert(): void {
   if (typeof window === "undefined") return;
 

@@ -32,6 +32,13 @@ type QrTableOption = {
   tableCode: string;
 };
 
+function hindiPlaceLabel(label: string): string {
+  return label
+    .replace(/\bRooms?\b/gi, "कमरा")
+    .replace(/\bTables?\b/gi, "मेज़")
+    .replace(/Takeaway\s*\/\s*Non-table/i, "साथ ले जाएँ");
+}
+
 function formatTableLabelFromId(id: string): string {
   const t = id.trim();
   if (t.toLowerCase() === "takeaway" || t.toLowerCase() === "non-table") {
@@ -336,7 +343,8 @@ function QrMenuPageInner() {
     return found?.label ?? formatTableLabelFromId(effectiveTableId);
   }, [tableOptions, effectiveTableId]);
 
-  const { t } = useGuestLang();
+  const { t, lang } = useGuestLang();
+  const placeLabel = lang === "hi" ? hindiPlaceLabel(selectedTableLabel) : selectedTableLabel;
   const [activeCategoryId, setActiveCategoryId] = React.useState(ALL_CATEGORY_ID);
   const [dietFilter, setDietFilter] = React.useState<DietFilter>(null);
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
@@ -380,7 +388,7 @@ function QrMenuPageInner() {
         }))
         .filter((section) => section.rows.length > 0);
       const loose = visibleItems.filter((item) => !known.has(item.categoryId));
-      if (loose.length > 0) grouped.push({ id: "__more", name: "More", rows: loose });
+      if (loose.length > 0) grouped.push({ id: "__more", name: t("more"), rows: loose });
       return grouped;
     }
     const category = categories.find((row) => row.id === activeCategoryId);
@@ -391,7 +399,7 @@ function QrMenuPageInner() {
         rows: visibleItems.filter((item) => item.categoryId === activeCategoryId),
       },
     ];
-  }, [activeCategoryId, categories, visibleItems]);
+  }, [activeCategoryId, categories, visibleItems, t]);
 
   const orderSwitch = guestSession ? (
     <button
@@ -411,7 +419,7 @@ function QrMenuPageInner() {
         className="!h-6 !w-auto !min-w-0 !max-w-full !justify-start !gap-1 !overflow-hidden !rounded-none !border-0 !bg-transparent !px-0 !py-0 text-[12px] font-medium text-muted-foreground !shadow-none hover:!bg-transparent"
       >
         <MapPin className="size-3.5 shrink-0 text-primary" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-left font-medium">{selectedTableLabel}</span>
+        <span className="min-w-0 flex-1 truncate text-left font-medium">{placeLabel}</span>
       </SelectTrigger>
       <SelectContent align="end">
         {tableOptions.map((table) => (
@@ -424,7 +432,7 @@ function QrMenuPageInner() {
   ) : (
     <p className="inline-flex h-6 min-w-0 max-w-full items-center gap-1 text-[12px] font-medium text-muted-foreground">
       <MapPin className="size-3.5 shrink-0 text-primary" aria-hidden />
-      <span className="truncate">{selectedTableLabel}</span>
+      <span className="truncate">{placeLabel}</span>
     </p>
   );
 
@@ -447,7 +455,7 @@ function QrMenuPageInner() {
               <Clock3 className="size-6" strokeWidth={2.25} aria-hidden />
             </div>
             <p className="mt-4 text-xs font-bold uppercase tracking-[0.16em] text-primary/90">
-              Restaurant closed
+              {t("closedTitle")}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{closedMessage}</p>
           </div>
@@ -500,13 +508,13 @@ function QrMenuPageInner() {
             error={queryError}
             onRetry={() => refetch()}
             empty={!isLoading && !isError && !menuShapeInvalid && filtered.length === 0}
-            errorTitle="Menu unavailable"
-            errorFallbackMessage="This restaurant may not exist or the menu could not be loaded."
+            errorTitle={t("menuUnavailable")}
+            errorFallbackMessage={t("menuUnavailableHint")}
             loadingSkeleton={<QrMenuSkeleton />}
             emptyState={
               <EmptyState
-                title="No items in this category"
-                description="Pick another category or check back later."
+                title={t("emptyCategory")}
+                description={t("emptyCategoryHint")}
               />
             }
           >

@@ -76,7 +76,7 @@ export function QrMenuItemRow({
               ) : null}
               {item.mustTry ? (
                 <span className="rounded-full bg-[#fff1e8] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#c2410c]">
-                  Must try
+                  {t("mustTry")}
                 </span>
               ) : null}
             </div>
@@ -98,7 +98,9 @@ export function QrMenuItemRow({
               </p>
             ) : null}
             {showPrep ? (
-              <p className="mt-1.5 text-[12px] text-muted-foreground">{item.prepMinutes} min</p>
+              <p className="mt-1.5 text-[12px] text-muted-foreground">
+                {t("minutes", { count: item.prepMinutes ?? 0 })}
+              </p>
             ) : null}
           </button>
         </div>
