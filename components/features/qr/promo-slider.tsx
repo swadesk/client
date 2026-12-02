@@ -49,7 +49,7 @@ export function PromoSlider({ images }: PromoSliderProps) {
   if (urls.length === 0) return null;
 
   return (
-    <div className="mb-2.5 min-w-0">
+    <div className="mb-1 min-w-0">
       <div
         ref={scrollerRef}
         className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -81,7 +81,7 @@ export function PromoSlider({ images }: PromoSliderProps) {
           <div
             key={`${src}-${slideIndex}`}
             className={cn(
-              "shrink-0 snap-center overflow-hidden rounded-2xl bg-muted",
+              "shrink-0 snap-center overflow-hidden rounded-2xl bg-muted shadow-[0_1px_2px_rgba(28,28,28,0.06)]",
               urls.length === 1 ? "w-full" : "w-[86%]",
             )}
           >
@@ -89,7 +89,7 @@ export function PromoSlider({ images }: PromoSliderProps) {
             <img
               src={src}
               alt=""
-              className="aspect-[16/9] w-full object-cover"
+              className="aspect-[2/1] w-full object-cover"
               draggable={false}
             />
           </div>

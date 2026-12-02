@@ -40,7 +40,7 @@ export function CategoryNav({
 
   return (
     <div
-      className="mx-auto w-full min-w-0 max-w-lg overflow-x-auto overscroll-x-contain px-3 pb-2 [scrollbar-width:none] [touch-action:pan-x] sm:px-4 [&::-webkit-scrollbar]:hidden"
+      className="mx-auto w-full min-w-0 max-w-lg overflow-x-auto overscroll-x-contain px-4 pb-3 [scrollbar-width:none] [touch-action:pan-x] [&::-webkit-scrollbar]:hidden"
       style={{ WebkitOverflowScrolling: "touch" }}
     >
       <div role="tablist" aria-label="Menu categories" className="flex w-max flex-nowrap items-center gap-2">
@@ -53,15 +53,15 @@ export function CategoryNav({
                 aria-selected={selected}
                 onClick={() => onSelect(filter.id)}
                 className={cn(
-                  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold leading-none transition-colors",
+                  "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[13px] font-semibold leading-none transition-colors",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2",
                   selected
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-muted/50",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-black/10 bg-white text-foreground/75 hover:border-black/20 hover:text-foreground dark:border-white/15 dark:bg-transparent dark:text-foreground/80",
                 )}
               >
                 {filter.name}
-                <ChevronDown className="size-4 opacity-80" aria-hidden />
+                <ChevronDown className={cn("size-3.5", selected ? "opacity-90" : "opacity-50")} aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
                 {filter.rows.length === 0 ? (

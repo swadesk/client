@@ -3,6 +3,10 @@ export type GuestLang = "en" | "hi";
 const STRINGS = {
   en: {
     cart: "Cart",
+    viewCart: "View cart",
+    itemCountOne: "1 item",
+    itemCount: "{count} items",
+    add: "ADD",
     all: "All",
     added: "Added",
     maxQty: "You can add up to 10 of this item",
@@ -57,6 +61,10 @@ const STRINGS = {
   },
   hi: {
     cart: "कार्ट",
+    viewCart: "कार्ट देखें",
+    itemCountOne: "1 आइटम",
+    itemCount: "{count} आइटम",
+    add: "जोड़ें",
     all: "सभी",
     added: "जोड़ा गया",
     maxQty: "इस आइटम की अधिकतम संख्या 10 है",

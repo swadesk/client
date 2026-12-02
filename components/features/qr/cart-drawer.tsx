@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Minus, Plus, ShoppingBag, Ticket, X } from "lucide-react";
+import { ChevronRight, Minus, Plus, ShoppingBag, Ticket, X } from "lucide-react";
 import { api, type ApiError } from "@/lib/api";
 import { cartSubtotalCents, useCartStore } from "@/store/cart-store";
 import { formatMoneyFromCents } from "@/lib/format";
@@ -184,6 +184,8 @@ export function CartDrawer({
     if (!result.added) toast.message(t("maxQty"));
   };
 
+  if (!open && lineCount === 0) return null;
+
   return (
     <Sheet
       open={open}
@@ -192,19 +194,34 @@ export function CartDrawer({
         if (!next) setStep("items");
       }}
     >
-      <SheetTrigger
+      <div
         className={cn(
-          "inline-flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-primary/20 bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-12px_hsl(var(--primary)/0.55)] transition-all",
-          "hover:bg-primary/92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2",
+          "shrink-0 bg-gradient-to-t from-white via-white to-white/80 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:from-background dark:via-background dark:to-background/80",
+          lineCount === 0 && "hidden",
         )}
       >
-        <ShoppingBag className="size-[18px]" />
-        <span>{t("cart")}</span>
-        <span className="rounded-full bg-primary-foreground/15 px-2 py-0.5 text-xs tabular-nums">
-          {lineCount}
-        </span>
-        <span className="ml-auto font-bold tabular-nums">{formatMoneyFromCents(subtotal)}</span>
-      </SheetTrigger>
+        <div className="mx-auto max-w-lg">
+          <SheetTrigger
+            className={cn(
+              "flex h-[52px] w-full items-center gap-3 rounded-xl bg-primary px-4 text-primary-foreground shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.85)] transition-transform",
+              "hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2 active:scale-[0.99]",
+            )}
+          >
+            <span className="min-w-[5.5rem] text-left">
+              <span className="block text-[11px] font-medium leading-none text-primary-foreground/85">
+                {lineCount === 1 ? t("itemCountOne") : t("itemCount", { count: lineCount })}
+              </span>
+              <span className="mt-1 block text-sm font-bold leading-none tabular-nums">
+                {formatMoneyFromCents(subtotal)}
+              </span>
+            </span>
+            <span className="ml-auto inline-flex items-center gap-0.5 text-[15px] font-semibold tracking-tight">
+              {t("viewCart")}
+              <ChevronRight className="size-4" aria-hidden />
+            </span>
+          </SheetTrigger>
+        </div>
+      </div>
       <SheetContent
         side="right"
         className="flex h-full max-h-dvh w-[min(100vw,28rem)] flex-col gap-0 border-l border-black/[0.06] p-0 dark:border-white/[0.08]"

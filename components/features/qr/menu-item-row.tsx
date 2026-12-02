@@ -9,19 +9,39 @@ import { formatMoneyFromCents } from "@/lib/format";
 import { useCartStore } from "@/store/cart-store";
 import { cn } from "@/lib/utils";
 
-const TILE_ASPECT_PADDING = "pb-[125%]";
-
-const glassFill =
-  "bg-black/45 backdrop-blur-xl backdrop-saturate-150 supports-[backdrop-filter]:bg-black/35";
-
-const glassControls = cn("rounded-full border border-white/15 shadow-lg", glassFill);
-
 function ingredientLines(raw?: string): string[] {
   if (!raw?.trim()) return [];
   return raw
     .split(/\n|,/)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+function dietKind(name: string): "veg" | "nonveg" | "choice" | null {
+  const n = name.toLowerCase();
+  const withoutNonVeg = n.replace(/non[-\s]?veg/g, " ");
+  const meat = /\b(chicken|mutton|fish|prawn|egg|pork|beef|lamb|meat|keema)\b/.test(n);
+  const explicitNon = /non[-\s]?veg/.test(n) || meat;
+  const explicitVeg = /\bveg\b|\bvegetable\b|\bpaneer\b/.test(withoutNonVeg);
+  if (explicitVeg && explicitNon) return "choice";
+  if (explicitNon) return "nonveg";
+  if (explicitVeg) return "veg";
+  return null;
+}
+
+function DietSquare({ tone }: { tone: "veg" | "nonveg" }) {
+  const veg = tone === "veg";
+  return (
+    <span
+      className={cn(
+        "inline-flex size-[14px] shrink-0 items-center justify-center rounded-[3px] border-[1.5px] bg-white dark:bg-transparent",
+        veg ? "border-[#0c8a3e]" : "border-[#e23744]",
+      )}
+      aria-hidden
+    >
+      <span className={cn("size-[6px] rounded-full", veg ? "bg-[#0c8a3e]" : "bg-[#e23744]")} />
+    </span>
+  );
 }
 
 export function QrMenuItemRow({
@@ -38,6 +58,7 @@ export function QrMenuItemRow({
   const qtyInCart = useCartStore((s) => s.lines.find((l) => l.itemId === item.id)?.qty ?? 0);
   const { t } = useGuestLang();
   const used = ingredientLines(item.ingredients);
+  const diet = dietKind(item.name);
 
   const add = () => {
     const result = addItem({ id: item.id, name: item.name, priceCents: item.priceCents });
@@ -45,121 +66,121 @@ export function QrMenuItemRow({
   };
 
   return (
-    <div
+    <article
       id={`dish-${item.id}`}
-      className={cn(
-        "group relative isolate w-full min-w-0 overflow-hidden rounded-2xl border border-black/[0.08] bg-muted shadow-card transition-shadow duration-300 dark:border-white/[0.1]",
-        "hover:shadow-card-hover",
-        !item.available && !expanded && "opacity-55",
-      )}
+      className="border-b border-black/[0.06] py-4 last:border-b-0 dark:border-white/[0.08]"
     >
-      <div className={cn("relative w-full", TILE_ASPECT_PADDING)}>
-        <div className="absolute inset-0 overflow-hidden">
-          <MenuItemImage
-            src={item.imageUrl}
-            alt=""
-            fill
-            sizes="(max-width:640px) 46vw, 12rem"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {diet === "choice" ? (
+              <span className="inline-flex items-center gap-1" aria-label="Veg or non-veg">
+                <DietSquare tone="veg" />
+                <DietSquare tone="nonveg" />
+              </span>
+            ) : diet ? (
+              <span aria-label={diet === "veg" ? "Vegetarian" : "Non-vegetarian"}>
+                <DietSquare tone={diet} />
+              </span>
+            ) : null}
+            {item.mustTry ? (
+              <span className="text-[11px] font-semibold tracking-wide text-[#c2410c]">Must try</span>
+            ) : null}
+          </div>
+
+          <button type="button" onClick={onToggle} className="mt-1 block w-full text-left">
+            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-foreground">
+              {item.name}
+            </h3>
+            <p className="mt-1 text-[14px] font-medium tabular-nums leading-none text-foreground">
+              {formatMoneyFromCents(item.priceCents)}
+            </p>
+            {item.description ? (
+              <p className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+                {item.description}
+              </p>
+            ) : null}
+            {item.prepMinutes ? (
+              <p className="mt-1.5 text-[12px] text-muted-foreground">{item.prepMinutes} min</p>
+            ) : null}
+          </button>
         </div>
 
-        <button
-          type="button"
-          className="absolute inset-0 z-10"
-          aria-expanded={expanded}
-          aria-label={item.name}
-          onClick={onToggle}
-        />
-
-        {!item.available ? (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-background/55 text-[10px] font-bold uppercase tracking-widest text-foreground backdrop-blur-[1px]">
-            {t("soldOut")}
+        <div className="relative w-[108px] shrink-0 pb-4">
+          <div
+            className={cn(
+              "relative aspect-square overflow-hidden rounded-xl bg-muted",
+              !item.available && "opacity-60",
+            )}
+          >
+            <MenuItemImage
+              src={item.imageUrl}
+              alt={item.name}
+              fill
+              sizes="108px"
+              className="h-full w-full object-cover"
+            />
+            {!item.available ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-white/55 text-[10px] font-bold uppercase tracking-wider text-foreground">
+                {t("soldOut")}
+              </div>
+            ) : null}
           </div>
-        ) : null}
 
-        {item.available ? (
-          <div className="absolute right-2 top-2 z-30">
-            {qtyInCart === 0 ? (
-              <button
-                type="button"
-                onClick={add}
-                className={cn(
-                  "flex size-11 items-center justify-center rounded-full text-white transition-transform",
-                  glassControls,
-                  "hover:bg-black/55 active:scale-95 supports-[backdrop-filter]:hover:bg-black/40",
-                )}
-                aria-label={`${t("added")} ${item.name}`}
-              >
-                <Plus className="size-6 stroke-[2.75]" aria-hidden />
-              </button>
-            ) : (
-              <div
-                className={cn(
-                  "flex h-9 max-w-[calc(100%-0.5rem)] items-stretch overflow-hidden rounded-full",
-                  glassControls,
-                )}
-                role="group"
-                aria-label={item.name}
-              >
-                <button
-                  type="button"
-                  onClick={() => decItem(item.id)}
-                  className="flex size-9 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:bg-white/20"
-                  aria-label={item.name}
-                >
-                  <Minus className="size-4 stroke-[2.5]" aria-hidden />
-                </button>
-                <span className="flex min-w-7 shrink-0 items-center justify-center border-x border-white/30 bg-black/20 px-1 text-sm font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
-                  {qtyInCart}
-                </span>
+          {item.available ? (
+            <div className="absolute inset-x-1 bottom-0 translate-y-1/2">
+              {qtyInCart === 0 ? (
                 <button
                   type="button"
                   onClick={add}
-                  className="flex size-9 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:bg-white/20"
+                  className="flex h-8 w-full items-center justify-center rounded-lg border border-primary bg-white text-[13px] font-extrabold tracking-wide text-primary shadow-[0_2px_8px_rgba(28,28,28,0.12)] transition-colors hover:bg-primary/[0.04] active:scale-[0.98] dark:bg-card"
+                  aria-label={`${t("add")} ${item.name}`}
+                >
+                  {t("add")}
+                </button>
+              ) : (
+                <div
+                  className="flex h-8 w-full items-stretch overflow-hidden rounded-lg border border-primary bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(28,28,28,0.16)]"
+                  role="group"
                   aria-label={item.name}
                 >
-                  <Plus className="size-4 stroke-[2.5]" aria-hidden />
-                </button>
-              </div>
-            )}
-          </div>
-        ) : null}
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex w-full flex-col justify-end">
-          {item.description ? (
-            <p className="mx-2 mb-1 line-clamp-2 text-left text-[9px] leading-snug text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_10px_rgba(0,0,0,0.45)]">
-              {item.description}
-            </p>
+                  <button
+                    type="button"
+                    onClick={() => decItem(item.id)}
+                    className="flex w-8 shrink-0 items-center justify-center active:bg-black/10"
+                    aria-label={item.name}
+                  >
+                    <Minus className="size-3.5 stroke-[2.75]" aria-hidden />
+                  </button>
+                  <span className="flex min-w-0 flex-1 items-center justify-center text-[13px] font-bold tabular-nums">
+                    {qtyInCart}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={add}
+                    className="flex w-8 shrink-0 items-center justify-center active:bg-black/10"
+                    aria-label={item.name}
+                  >
+                    <Plus className="size-3.5 stroke-[2.75]" aria-hidden />
+                  </button>
+                </div>
+              )}
+            </div>
           ) : null}
-          <div
-            className={cn(
-              "rounded-t-md rounded-b-2xl border-x-0 border-b-0 border-t border-white/15 px-2.5 py-1.5",
-              "shadow-[0_-6px_24px_-2px_rgba(0,0,0,0.45)]",
-              glassFill,
-            )}
-          >
-            <h3 className="line-clamp-2 text-left text-[11px] font-semibold leading-tight tracking-tight text-white">
-              {item.name}
-            </h3>
-            <p className="mt-0.5 text-[11px] font-bold tabular-nums leading-none text-white">
-              {formatMoneyFromCents(item.priceCents)}
-            </p>
-          </div>
         </div>
       </div>
 
       {expanded ? (
-        <div className="border-t border-black/[0.06] bg-card px-3 py-3 text-left dark:border-white/[0.08]">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+        <div className="mt-3 rounded-xl bg-muted/70 px-3 py-2.5 dark:bg-muted/40">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             {t("ingredients")}
           </p>
           {used.length === 0 ? (
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t("noIngredients")}</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("noIngredients")}</p>
           ) : (
-            <ul className="mt-1.5 space-y-1">
+            <ul className="mt-1.5 space-y-0.5">
               {used.map((line) => (
-                <li key={line} className="text-xs leading-snug text-foreground">
+                <li key={line} className="text-[13px] leading-snug text-foreground">
                   {line}
                 </li>
               ))}
@@ -167,6 +188,6 @@ export function QrMenuItemRow({
           )}
         </div>
       ) : null}
-    </div>
+    </article>
   );
 }
