@@ -21,6 +21,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { QueryState, QrMenuSkeleton } from "@/components/shared/query-state";
 import { normalizeAdminMenuPayload } from "@/lib/menu-normalize";
 import { filterCategoriesForQrMenu, filterItemsForQrMenu } from "@/lib/qr-menu-guest";
+import { matchesDietFilter, type DietFilter } from "@/lib/diet-kind";
 import { qrThemeFromHex, qrThemeFromLogoUrl, type QrVenueThemeCssVars } from "@/lib/qr-venue-theme";
 import { PromoSlider } from "@/components/features/qr/promo-slider";
 import { Clock3, MapPin, Ticket } from "lucide-react";
@@ -106,7 +107,7 @@ function QrMenuTopBar({
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-lg items-start gap-2.5 px-4 py-3">
+    <div className="mx-auto flex w-full min-w-0 max-w-lg items-start gap-3 px-4 pb-2.5 pt-3.5">
       <div className="flex h-8 max-w-[4.25rem] shrink-0 items-center">
         <VenueBrandingLogo
           logoUrl={venueLogoUrl}
@@ -118,7 +119,7 @@ function QrMenuTopBar({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <h1 className="min-w-0 pt-0.5 text-[17px] font-bold leading-tight tracking-tight text-foreground line-clamp-2">
+          <h1 className="line-clamp-2 min-w-0 pt-0.5 text-[18px] font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
             {restaurantName}
           </h1>
           <LanguageToggle />
@@ -134,13 +135,14 @@ function QrMenuTopBar({
 
 function GuestOfferBanner({ title, body }: { title: string; body: string }) {
   return (
-    <div className="mb-3 flex min-w-0 items-center gap-2.5 rounded-xl border border-dashed border-primary/40 bg-primary/[0.04] px-3 py-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+    <div className="mb-4 flex min-w-0 items-stretch overflow-hidden rounded-2xl bg-primary/[0.08]">
+      <span className="w-1 shrink-0 bg-primary" aria-hidden />
+      <span className="flex size-9 shrink-0 items-center justify-center self-center rounded-full bg-primary text-primary-foreground ml-3">
         <Ticket className="size-4" aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 px-3 py-3">
         {title ? (
-          <p className="truncate text-[13px] font-bold leading-tight text-foreground">{title}</p>
+          <p className="truncate text-[14px] font-bold leading-tight text-foreground">{title}</p>
         ) : null}
         {body ? (
           <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{body}</p>
@@ -336,6 +338,7 @@ function QrMenuPageInner() {
 
   const { t } = useGuestLang();
   const [activeCategoryId, setActiveCategoryId] = React.useState(ALL_CATEGORY_ID);
+  const [dietFilter, setDietFilter] = React.useState<DietFilter>(null);
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [guestSession, setGuestSession] = React.useState<GuestOrderSession | null>(null);
   const [showOrder, setShowOrder] = React.useState(false);
@@ -356,10 +359,15 @@ function QrMenuPageInner() {
     setShowOrder(false);
   }, [restaurantId, tableCodeForOrder]);
 
+  const visibleItems = React.useMemo(
+    () => items.filter((item) => matchesDietFilter(item.name, dietFilter)),
+    [items, dietFilter],
+  );
+
   const filtered =
     activeCategoryId === ALL_CATEGORY_ID
-      ? items
-      : items.filter((i) => i.categoryId === activeCategoryId);
+      ? visibleItems
+      : visibleItems.filter((i) => i.categoryId === activeCategoryId);
 
   const sections = React.useMemo(() => {
     if (activeCategoryId === ALL_CATEGORY_ID) {
@@ -368,10 +376,10 @@ function QrMenuPageInner() {
         .map((category) => ({
           id: category.id,
           name: category.name,
-          rows: items.filter((item) => item.categoryId === category.id),
+          rows: visibleItems.filter((item) => item.categoryId === category.id),
         }))
         .filter((section) => section.rows.length > 0);
-      const loose = items.filter((item) => !known.has(item.categoryId));
+      const loose = visibleItems.filter((item) => !known.has(item.categoryId));
       if (loose.length > 0) grouped.push({ id: "__more", name: "More", rows: loose });
       return grouped;
     }
@@ -380,10 +388,10 @@ function QrMenuPageInner() {
       {
         id: activeCategoryId,
         name: category?.name ?? "",
-        rows: items.filter((item) => item.categoryId === activeCategoryId),
+        rows: visibleItems.filter((item) => item.categoryId === activeCategoryId),
       },
     ];
-  }, [activeCategoryId, categories, items]);
+  }, [activeCategoryId, categories, visibleItems]);
 
   const orderSwitch = guestSession ? (
     <button
@@ -463,16 +471,10 @@ function QrMenuPageInner() {
         {!showOrder && categories.length > 0 ? (
           <CategoryNav
             categories={categories}
-            items={items}
             activeId={activeCategoryId}
+            diet={dietFilter}
             onSelect={setActiveCategoryId}
-            onPickItem={(categoryId, itemId) => {
-              setActiveCategoryId(categoryId);
-              setExpandedId(itemId);
-              window.setTimeout(() => {
-                document.getElementById(`dish-${itemId}`)?.scrollIntoView({ block: "nearest" });
-              }, 50);
-            }}
+            onDiet={setDietFilter}
           />
         ) : null}
       </header>
@@ -512,7 +514,7 @@ function QrMenuPageInner() {
               {sections.map((section) => (
                 <section key={section.id} className="pb-2">
                   {section.name ? (
-                    <h2 className="sticky top-0 z-10 bg-white/95 px-4 pb-1 pt-3 text-[15px] font-bold tracking-tight text-foreground backdrop-blur-md dark:bg-background/95">
+                    <h2 className="sticky top-0 z-10 bg-white/95 px-4 pb-2 pt-5 text-[17px] font-bold tracking-[-0.02em] text-foreground backdrop-blur-md dark:bg-background/95">
                       {section.name}
                       <span className="ml-1.5 text-[12px] font-medium text-muted-foreground">
                         {section.rows.length}

@@ -203,7 +203,7 @@ export function CartDrawer({
         <div className="mx-auto max-w-lg">
           <SheetTrigger
             className={cn(
-              "flex h-[52px] w-full items-center gap-3 rounded-xl bg-primary px-4 text-primary-foreground shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.85)] transition-transform",
+              "flex h-14 w-full items-center gap-3 rounded-2xl bg-primary px-4 text-primary-foreground shadow-[0_14px_30px_-12px_hsl(var(--primary)/0.9)] transition-transform",
               "hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2 active:scale-[0.99]",
             )}
           >

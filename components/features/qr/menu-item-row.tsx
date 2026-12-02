@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { MenuItemImage } from "@/components/shared/menu-item-image";
 import { useGuestLang } from "@/components/features/qr/guest-language";
 import type { MenuItem } from "@/types/menu";
+import { dietKind } from "@/lib/diet-kind";
 import { formatMoneyFromCents } from "@/lib/format";
 import { useCartStore } from "@/store/cart-store";
 import { cn } from "@/lib/utils";
@@ -15,18 +16,6 @@ function ingredientLines(raw?: string): string[] {
     .split(/\n|,/)
     .map((part) => part.trim())
     .filter(Boolean);
-}
-
-function dietKind(name: string): "veg" | "nonveg" | "choice" | null {
-  const n = name.toLowerCase();
-  const withoutNonVeg = n.replace(/non[-\s]?veg/g, " ");
-  const meat = /\b(chicken|mutton|fish|prawn|egg|pork|beef|lamb|meat|keema)\b/.test(n);
-  const explicitNon = /non[-\s]?veg/.test(n) || meat;
-  const explicitVeg = /\bveg\b|\bvegetable\b|\bpaneer\b/.test(withoutNonVeg);
-  if (explicitVeg && explicitNon) return "choice";
-  if (explicitNon) return "nonveg";
-  if (explicitVeg) return "veg";
-  return null;
 }
 
 function DietSquare({ tone }: { tone: "veg" | "nonveg" }) {
@@ -59,6 +48,7 @@ export function QrMenuItemRow({
   const { t } = useGuestLang();
   const used = ingredientLines(item.ingredients);
   const diet = dietKind(item.name);
+  const showPrep = typeof item.prepMinutes === "number" && item.prepMinutes > 0 && item.prepMinutes !== 15;
 
   const add = () => {
     const result = addItem({ id: item.id, name: item.name, priceCents: item.priceCents });
@@ -68,48 +58,55 @@ export function QrMenuItemRow({
   return (
     <article
       id={`dish-${item.id}`}
-      className="border-b border-black/[0.06] py-4 last:border-b-0 dark:border-white/[0.08]"
+      className="border-b border-black/[0.06] py-5 last:border-b-0 dark:border-white/[0.08]"
     >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1 pt-0.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {diet === "choice" ? (
-              <span className="inline-flex items-center gap-1" aria-label="Veg or non-veg">
-                <DietSquare tone="veg" />
-                <DietSquare tone="nonveg" />
-              </span>
-            ) : diet ? (
-              <span aria-label={diet === "veg" ? "Vegetarian" : "Non-vegetarian"}>
-                <DietSquare tone={diet} />
-              </span>
-            ) : null}
-            {item.mustTry ? (
-              <span className="text-[11px] font-semibold tracking-wide text-[#c2410c]">Must try</span>
-            ) : null}
-          </div>
+      <div className="flex items-start gap-3.5">
+        <div className="min-w-0 flex-1">
+          {diet || item.mustTry ? (
+            <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+              {diet === "choice" ? (
+                <span className="inline-flex items-center gap-1" aria-label="Veg or non-veg">
+                  <DietSquare tone="veg" />
+                  <DietSquare tone="nonveg" />
+                </span>
+              ) : diet ? (
+                <span aria-label={diet === "veg" ? "Vegetarian" : "Non-vegetarian"}>
+                  <DietSquare tone={diet} />
+                </span>
+              ) : null}
+              {item.mustTry ? (
+                <span className="rounded-full bg-[#fff1e8] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#c2410c]">
+                  Must try
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
-          <button type="button" onClick={onToggle} className="mt-1 block w-full text-left">
-            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-foreground">
+          <button type="button" onClick={onToggle} className="block w-full text-left">
+            <h3 className="line-clamp-2 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-foreground">
               {item.name}
             </h3>
-            <p className="mt-1 text-[14px] font-medium tabular-nums leading-none text-foreground">
+            <p className="mt-1 text-[15px] font-medium tabular-nums leading-none text-foreground">
               {formatMoneyFromCents(item.priceCents)}
             </p>
+            {diet === "choice" ? (
+              <p className="mt-1 text-[12px] font-medium text-muted-foreground">{t("vegOrNonVeg")}</p>
+            ) : null}
             {item.description ? (
-              <p className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+              <p className="mt-1.5 line-clamp-2 text-[13px] leading-[1.45] text-muted-foreground">
                 {item.description}
               </p>
             ) : null}
-            {item.prepMinutes ? (
+            {showPrep ? (
               <p className="mt-1.5 text-[12px] text-muted-foreground">{item.prepMinutes} min</p>
             ) : null}
           </button>
         </div>
 
-        <div className="relative w-[108px] shrink-0 pb-4">
+        <div className="relative w-[118px] shrink-0 pb-4">
           <div
             className={cn(
-              "relative aspect-square overflow-hidden rounded-xl bg-muted",
+              "relative aspect-square overflow-hidden rounded-2xl bg-muted ring-1 ring-black/[0.05] dark:ring-white/10",
               !item.available && "opacity-60",
             )}
           >
@@ -133,14 +130,14 @@ export function QrMenuItemRow({
                 <button
                   type="button"
                   onClick={add}
-                  className="flex h-8 w-full items-center justify-center rounded-lg border border-primary bg-white text-[13px] font-extrabold tracking-wide text-primary shadow-[0_2px_8px_rgba(28,28,28,0.12)] transition-colors hover:bg-primary/[0.04] active:scale-[0.98] dark:bg-card"
+                  className="flex h-9 w-full items-center justify-center rounded-xl border-[1.5px] border-primary bg-white text-[12px] font-bold tracking-[0.08em] text-primary shadow-[0_4px_14px_-6px_rgba(28,28,28,0.45)] transition-colors hover:bg-primary/[0.04] active:scale-[0.98] dark:bg-card"
                   aria-label={`${t("add")} ${item.name}`}
                 >
                   {t("add")}
                 </button>
               ) : (
                 <div
-                  className="flex h-8 w-full items-stretch overflow-hidden rounded-lg border border-primary bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(28,28,28,0.16)]"
+                  className="flex h-9 w-full items-stretch overflow-hidden rounded-xl border border-primary bg-primary text-primary-foreground shadow-[0_4px_14px_-6px_rgba(28,28,28,0.45)]"
                   role="group"
                   aria-label={item.name}
                 >
@@ -171,7 +168,7 @@ export function QrMenuItemRow({
       </div>
 
       {expanded ? (
-        <div className="mt-3 rounded-xl bg-muted/70 px-3 py-2.5 dark:bg-muted/40">
+        <div className="mt-4 rounded-2xl bg-muted/60 px-3.5 py-3 dark:bg-muted/40">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             {t("ingredients")}
           </p>

@@ -81,7 +81,7 @@ export function PromoSlider({ images }: PromoSliderProps) {
           <div
             key={`${src}-${slideIndex}`}
             className={cn(
-              "shrink-0 snap-center overflow-hidden rounded-2xl bg-muted shadow-[0_1px_2px_rgba(28,28,28,0.06)]",
+              "shrink-0 snap-center overflow-hidden rounded-2xl bg-muted ring-1 ring-black/[0.05] dark:ring-white/10",
               urls.length === 1 ? "w-full" : "w-[86%]",
             )}
           >
