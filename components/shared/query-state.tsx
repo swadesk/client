@@ -97,9 +97,12 @@ export function KitchenBoardSkeleton() {
 
 export function QrMenuSkeleton({ cells = 6 }: { cells?: number }) {
   return (
-    <div className="divide-y divide-black/[0.06] px-4 dark:divide-white/[0.08]">
+    <div className="space-y-2.5 px-4">
       {Array.from({ length: cells }).map((_, idx) => (
-        <div key={idx} className="flex items-start gap-3 py-4">
+        <div
+          key={idx}
+          className="flex items-start gap-3 rounded-[1.25rem] bg-white px-3.5 py-3.5 ring-1 ring-black/[0.045] dark:bg-card dark:ring-white/10"
+        >
           <div className="min-w-0 flex-1 space-y-2 pt-1">
             <Skeleton className="h-3.5 w-3.5 rounded-[3px]" />
             <Skeleton className="h-4 w-4/5" />
@@ -107,7 +110,7 @@ export function QrMenuSkeleton({ cells = 6 }: { cells?: number }) {
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-2/3" />
           </div>
-          <Skeleton className="size-[108px] shrink-0 rounded-xl" />
+          <Skeleton className="size-[108px] shrink-0 rounded-2xl" />
         </div>
       ))}
     </div>
