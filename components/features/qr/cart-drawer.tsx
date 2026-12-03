@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Minus, Plus, ShoppingBag, Ticket, X } from "lucide-react";
 import { api, type ApiError } from "@/lib/api";
 import { cartSubtotalCents, useCartStore } from "@/store/cart-store";
@@ -22,14 +22,25 @@ type CartDrawerProps = {
   orderingRestaurantId: string;
   orderingTableCode: string;
   onOrderPlaced?: (placed: { orderId: string; guestToken: string }) => void;
+  /** When set, the cart updates the latest kitchen round instead of placing a new one. */
+  amending?: { orderId: string; guestToken: string } | null;
+  /** Bumps each time the guest taps Change order, so the cart opens again. */
+  amendNonce?: number;
+  onAmendDone?: () => void;
+  onAmendCancel?: () => void;
 };
 
 export function CartDrawer({
   orderingRestaurantId,
   orderingTableCode,
   onOrderPlaced,
+  amending = null,
+  amendNonce = 0,
+  onAmendDone,
+  onAmendCancel,
 }: CartDrawerProps) {
   const { t } = useGuestLang();
+  const qc = useQueryClient();
   const { lines, couponCode, setCouponCode, addItem, decItem, clear } = useCartStore();
   const idempotencyKeyRef = React.useRef<string | null>(null);
   const rid = orderingRestaurantId.trim();
@@ -37,6 +48,14 @@ export function CartDrawer({
   const hasTableId = Boolean(tcode);
   const [open, setOpen] = React.useState(false);
   const [step, setStep] = React.useState<"items" | "details">("items");
+
+  const amendingRef = React.useRef(amending);
+  amendingRef.current = amending;
+  React.useEffect(() => {
+    if (amendNonce === 0 || !amendingRef.current) return;
+    setOpen(true);
+    setStep("items");
+  }, [amendNonce]);
 
   const [appliedCoupon, setAppliedCoupon] = React.useState<{
     code: string;
@@ -173,6 +192,44 @@ export function CartDrawer({
     },
   });
 
+  const amend = useMutation({
+    mutationFn: () => {
+      if (!amending) throw new Error("Nothing to update");
+      return api.customer.amendLatestBatch(amending.orderId, {
+        token: amending.guestToken,
+        lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty })),
+      });
+    },
+    onSuccess: async (res) => {
+      toast.success(res.voided ? t("roundRemoved") : t("orderUpdated"));
+      clear();
+      setOpen(false);
+      setStep("items");
+      if (amending) {
+        await qc.invalidateQueries({
+          queryKey: ["guest.order", amending.orderId, amending.guestToken],
+        });
+      }
+      onAmendDone?.();
+    },
+    onError: (e) => {
+      const err = e as ApiError;
+      const closed = err.errorCode === "KITCHEN_STARTED" || err.errorCode === "AMEND_WINDOW_CLOSED";
+      toast.error(
+        err.errorCode === "KITCHEN_STARTED"
+          ? t("kitchenStarted")
+          : err.errorCode === "AMEND_WINDOW_CLOSED"
+            ? t("amendClosed")
+            : err.message?.trim() || "Could not update the order",
+      );
+      if (closed || err.errorCode === "AMEND_BILL_LOCKED") {
+        clear();
+        setOpen(false);
+        onAmendDone?.();
+      }
+    },
+  });
+
   React.useEffect(() => {
     idempotencyKeyRef.current = null;
   }, [rid, tcode, lines, couponCode, appliedCoupon?.code]);
@@ -184,7 +241,7 @@ export function CartDrawer({
     if (!result.added) toast.message(t("maxQty"));
   };
 
-  if (!open && lineCount === 0) return null;
+  if (!open && lineCount === 0 && !amending) return null;
 
   return (
     <Sheet
@@ -196,8 +253,8 @@ export function CartDrawer({
     >
       <div
         className={cn(
-          "shrink-0 bg-gradient-to-t from-white via-white to-white/80 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:from-background dark:via-background dark:to-background/80",
-          lineCount === 0 && "hidden",
+          "shrink-0 bg-gradient-to-t from-[#f3efe8] via-[#f3efe8] to-[#f3efe8]/80 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:from-background dark:via-background dark:to-background/80",
+          lineCount === 0 && !amending && "hidden",
         )}
       >
         <div className="mx-auto max-w-lg">
@@ -231,7 +288,9 @@ export function CartDrawer({
           <SheetTitle className="text-lg font-medium tracking-tight">
             {step === "items" ? t("yourCart") : t("customerDetails")}
           </SheetTitle>
-          <p className="text-[13px] font-normal text-muted-foreground">{t("cartHint")}</p>
+          <p className="text-[13px] font-normal text-muted-foreground">
+            {amending ? t("amendHint") : t("cartHint")}
+          </p>
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
@@ -239,7 +298,33 @@ export function CartDrawer({
             <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-10 text-center">
               <ShoppingBag className="mx-auto size-8 text-muted-foreground/70" />
               <p className="mt-3 text-sm font-medium text-foreground">{t("emptyTitle")}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{t("emptyBody")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {amending ? t("amendEmpty") : t("emptyBody")}
+              </p>
+              {amending ? (
+                <div className="mt-4 space-y-2">
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={amend.isPending}
+                    onClick={() => amend.mutate()}
+                  >
+                    {amend.isPending ? t("updating") : t("removeRound")}
+                  </Button>
+                  <Button
+                    type="button"
+                    className="w-full"
+                    variant="outline"
+                    onClick={() => {
+                      clear();
+                      setOpen(false);
+                      onAmendCancel?.();
+                    }}
+                  >
+                    {t("cancelChange")}
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ) : step === "items" ? (
             <div className="space-y-4">
@@ -288,12 +373,40 @@ export function CartDrawer({
                   <span>{t("total")}</span>
                   <span className="tabular-nums">{formatMoneyFromCents(subtotal)}</span>
                 </div>
-                <Button type="button" className="mt-4 w-full" size="lg" onClick={() => setStep("details")}>
-                  {t("continue")}
-                </Button>
-                <Button type="button" className="mt-2 w-full" variant="outline" onClick={() => clear()}>
-                  {t("clearCart")}
-                </Button>
+                {amending ? (
+                  <>
+                    <Button
+                      type="button"
+                      className="mt-4 w-full"
+                      size="lg"
+                      disabled={amend.isPending}
+                      onClick={() => amend.mutate()}
+                    >
+                      {amend.isPending ? t("updating") : t("updateOrder")}
+                    </Button>
+                    <Button
+                      type="button"
+                      className="mt-2 w-full"
+                      variant="outline"
+                      onClick={() => {
+                        clear();
+                        setOpen(false);
+                        onAmendCancel?.();
+                      }}
+                    >
+                      {t("cancelChange")}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button type="button" className="mt-4 w-full" size="lg" onClick={() => setStep("details")}>
+                      {t("continue")}
+                    </Button>
+                    <Button type="button" className="mt-2 w-full" variant="outline" onClick={() => clear()}>
+                      {t("clearCart")}
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           ) : (

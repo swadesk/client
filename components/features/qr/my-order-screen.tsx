@@ -11,7 +11,23 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMoneyFromCents } from "@/lib/format";
 import type { MenuCategory, MenuItem } from "@/types/menu";
-import type { GuestOrderLine } from "@/types/guest-order";
+import type { GuestOrderLine, GuestOrderView } from "@/types/guest-order";
+import type { CartLine } from "@/store/cart-store";
+
+function linesForLatestRound(order: GuestOrderView, menu: MenuItem[]): CartLine[] {
+  if (!order.amendBatchId) return [];
+  return order.items
+    .filter((line) => line.kitchenBatchId === order.amendBatchId && line.itemId)
+    .map((line) => {
+      const dish = menu.find((item) => item.id === line.itemId);
+      return {
+        itemId: line.itemId!,
+        name: dish?.name ?? line.name,
+        priceCents: dish?.priceCents ?? line.priceCents,
+        qty: line.qty,
+      };
+    });
+}
 
 function remainSeconds(line: GuestOrderLine, now: number) {
   const end = new Date(line.addedAt).getTime() + Math.max(1, line.prepMinutes) * 60_000;
@@ -65,12 +81,14 @@ export function MyOrderScreen({
   categories,
   items,
   onOrderMore,
+  onChangeOrder,
 }: {
   orderId: string;
   guestToken: string;
   categories: MenuCategory[];
   items: MenuItem[];
   onOrderMore: () => void;
+  onChangeOrder?: (lines: CartLine[]) => void;
 }) {
   const { t } = useGuestLang();
   const qc = useQueryClient();
@@ -93,6 +111,17 @@ export function MyOrderScreen({
   });
 
   const order = orderQuery.data;
+  const amendLeft =
+    order?.canAmend && order.amendUntil
+      ? Math.max(0, Math.ceil((new Date(order.amendUntil).getTime() - now) / 1000))
+      : 0;
+  const roundLines = order ? linesForLatestRound(order, items) : [];
+  const hasEarlierRound = Boolean(
+    order?.amendBatchId &&
+      order.items.some(
+        (line) => line.kitchenBatchId && line.kitchenBatchId !== order.amendBatchId,
+      ),
+  );
   const longest = order
     ? order.items.reduce((max, line) => Math.max(max, remainSeconds(line, now)), 0)
     : 0;
@@ -127,12 +156,12 @@ export function MyOrderScreen({
             <div className="rounded-3xl border border-black/[0.06] bg-card p-5 text-center shadow-card dark:border-white/[0.08]">
               {order.fulfilled ? (
                 <>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{order.tableLabel}</p>
+                  <p className="text-xs font-semibold text-primary">{order.tableLabel}</p>
                   <h2 className="mt-2 text-2xl font-semibold tracking-tight">{t("enjoy")}</h2>
                 </>
               ) : (
                 <>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
+                  <p className="text-xs font-semibold text-primary">
                     {order.status === "Ready" ? t("ready") : t("preparing")}
                   </p>
                   <p className="mt-2 text-4xl font-semibold tabular-nums tracking-tight">{formatClock(longest)}</p>
@@ -141,13 +170,25 @@ export function MyOrderScreen({
               )}
             </div>
 
+            {amendLeft > 0 && roundLines.length > 0 && onChangeOrder ? (
+              <div className="space-y-2">
+                <Button type="button" className="w-full" onClick={() => onChangeOrder(roundLines)}>
+                  {t("changeOrder")} · {formatClock(amendLeft)}
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">{t("amendHint")}</p>
+                {hasEarlierRound ? (
+                  <p className="text-center text-xs text-muted-foreground">{t("latestRoundOnly")}</p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="rounded-2xl border border-black/[0.06] bg-card p-4 dark:border-white/[0.08]">
               <div className="flex items-center gap-3">
                 <div className="flex size-11 items-center justify-center rounded-full bg-muted text-primary">
                   <UserRound className="size-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  <p className="text-[12px] font-semibold text-muted-foreground">
                     {t("waiter")}
                   </p>
                   <p className="truncate text-base font-semibold">
@@ -161,6 +202,12 @@ export function MyOrderScreen({
                 </div>
               </div>
             </div>
+
+            {order.items.length === 0 && !order.fulfilled ? (
+              <p className="rounded-2xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+                {t("roundGone")}
+              </p>
+            ) : null}
 
             <ul className="space-y-2">
               {order.items.map((line) => {

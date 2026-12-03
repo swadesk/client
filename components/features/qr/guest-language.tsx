@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { guestText, type GuestKey, type GuestLang } from "@/lib/guest-i18n";
+import { guestText, isGuestLang, type GuestKey, type GuestLang } from "@/lib/guest-i18n";
 
 const STORAGE_KEY = "namasqr.guestLang";
 
@@ -18,7 +18,7 @@ export function GuestLanguageProvider({ children }: { children: React.ReactNode 
 
   React.useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === "hi" || saved === "en") setLangState(saved);
+    if (isGuestLang(saved)) setLangState(saved);
   }, []);
 
   const setLang = React.useCallback((next: GuestLang) => {

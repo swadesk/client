@@ -23,7 +23,7 @@ export function AddedPop() {
         key={lastAdded.nonce}
         className="guest-add-pop rounded-3xl bg-foreground px-8 py-5 text-center text-background shadow-2xl"
       >
-        <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">{t("added")}</p>
+        <p className="text-xs font-semibold opacity-80">{t("added")}</p>
         <p className="mt-1 max-w-[16rem] text-lg font-semibold leading-tight">{lastAdded.name}</p>
         <p className="mt-1 text-sm font-bold tabular-nums">×{lastAdded.qty}</p>
       </div>

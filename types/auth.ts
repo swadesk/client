@@ -35,6 +35,8 @@ export type AuthLoginRequest = {
 export type AuthLoginResponse = {
   token: string;
   user: AuthUser;
+  /** Rotating refresh secret. Stored on device so a backgrounded PWA can resume without the cross-site cookie. */
+  refreshToken?: string;
 };
 
 export type AuthRegisterRequest = {
@@ -51,6 +53,7 @@ export type AuthRefreshRequest = {
 
 export type AuthRefreshResponse = {
   token: string;
+  refreshToken?: string;
 };
 
 export type AuthMeResponse = {

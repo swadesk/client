@@ -6,11 +6,14 @@ import { useParams, useSearchParams } from "next/navigation";
 import { VenueBrandingLogo } from "@/components/branding/venue-branding-logo";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useCartStore } from "@/store/cart-store";
+import { useCartStore, type CartLine } from "@/store/cart-store";
 import { AddedPop } from "@/components/features/qr/added-pop";
 import { ALL_CATEGORY_ID, CategoryNav } from "@/components/features/qr/category-nav";
 import { GuestLanguageProvider, useGuestLang } from "@/components/features/qr/guest-language";
+import { MenuDietFilter } from "@/components/features/qr/diet-filter";
 import { LanguageToggle } from "@/components/features/qr/language-toggle";
+import { guestFontVars } from "@/lib/guest-fonts";
+import type { GuestLang } from "@/lib/guest-i18n";
 import { QrMenuItemRow } from "@/components/features/qr/menu-item-row";
 import { MyOrderScreen } from "@/components/features/qr/my-order-screen";
 import { CartDrawer } from "@/components/features/qr/cart-drawer";
@@ -32,11 +35,15 @@ type QrTableOption = {
   tableCode: string;
 };
 
-function hindiPlaceLabel(label: string): string {
+function localizedPlaceLabel(label: string, lang: Exclude<GuestLang, "en">): string {
+  const copy =
+    lang === "hi"
+      ? { room: "कमरा", table: "मेज़", takeaway: "साथ ले जाएँ" }
+      : { room: "ରୁମ", table: "ମେଜ", takeaway: "ସାଙ୍ଗରେ ନିଅନ୍ତୁ" };
   return label
-    .replace(/\bRooms?\b/gi, "कमरा")
-    .replace(/\bTables?\b/gi, "मेज़")
-    .replace(/Takeaway\s*\/\s*Non-table/i, "साथ ले जाएँ");
+    .replace(/\bRooms?\b/gi, copy.room)
+    .replace(/\bTables?\b/gi, copy.table)
+    .replace(/Takeaway\s*\/\s*Non-table/i, copy.takeaway);
 }
 
 function formatTableLabelFromId(id: string): string {
@@ -107,44 +114,46 @@ function QrMenuTopBar({
   venueLogoUrl,
   location,
   extra,
+  controls,
 }: {
   restaurantName: string;
   venueLogoUrl?: string | null;
   location?: React.ReactNode;
   extra?: React.ReactNode;
+  controls?: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-lg items-start gap-3 px-4 pb-2.5 pt-3.5">
-      <div className="flex h-8 max-w-[4.25rem] shrink-0 items-center">
-        <VenueBrandingLogo
-          logoUrl={venueLogoUrl}
-          height={32}
-          compact
-          className="!h-8 !max-h-8 !w-auto !max-w-[4.25rem] object-contain object-left"
-          alt={`${restaurantName} logo`}
-        />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <h1 className="line-clamp-2 min-w-0 pt-0.5 text-[18px] font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
+    <div className="mx-auto w-full min-w-0 max-w-lg px-4 pb-2.5 pt-3.5">
+      <div className="flex items-start gap-3">
+        <div className="flex h-9 max-w-[4.25rem] shrink-0 items-center">
+          <VenueBrandingLogo
+            logoUrl={venueLogoUrl}
+            height={36}
+            compact
+            className="!h-9 !max-h-9 !w-auto !max-w-[4.25rem] object-contain object-left"
+            alt={`${restaurantName} logo`}
+          />
+        </div>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h1 className="line-clamp-2 text-[18px] font-semibold leading-[1.2] tracking-[-0.03em] text-foreground">
             {restaurantName}
           </h1>
-          <LanguageToggle />
-        </div>
-        <div className="mt-1 flex min-w-0 items-center gap-2">
-          <div className="min-w-0 flex-1">{location}</div>
-          {extra}
+          <div className="mt-1 flex min-w-0 items-center gap-2">
+            <div className="min-w-0 flex-1">{location}</div>
+            {extra}
+          </div>
         </div>
       </div>
+      {controls ? <div className="mt-3">{controls}</div> : null}
     </div>
   );
 }
 
 function GuestOfferBanner({ title, body }: { title: string; body: string }) {
   return (
-    <div className="mb-4 flex min-w-0 items-stretch overflow-hidden rounded-2xl bg-primary/[0.08]">
+    <div className="mb-4 flex min-w-0 items-stretch overflow-hidden rounded-2xl bg-white shadow-[0_1px_1px_rgba(42,32,22,0.04),0_10px_24px_-16px_rgba(42,32,22,0.4)] ring-1 ring-black/[0.045] dark:bg-card dark:ring-white/10">
       <span className="w-1 shrink-0 bg-primary" aria-hidden />
-      <span className="flex size-9 shrink-0 items-center justify-center self-center rounded-full bg-primary text-primary-foreground ml-3">
+      <span className="ml-3 flex size-9 shrink-0 items-center justify-center self-center rounded-full bg-primary text-primary-foreground">
         <Ticket className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1 px-3 py-3">
@@ -221,6 +230,7 @@ function QrMenuPageInner() {
 
   const setContext = useCartStore((s) => s.setContext);
   const clearCart = useCartStore((s) => s.clear);
+  const replaceLines = useCartStore((s) => s.replaceLines);
   const prevRestaurantRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
@@ -344,12 +354,15 @@ function QrMenuPageInner() {
   }, [tableOptions, effectiveTableId]);
 
   const { t, lang } = useGuestLang();
-  const placeLabel = lang === "hi" ? hindiPlaceLabel(selectedTableLabel) : selectedTableLabel;
+  const placeLabel =
+    lang === "en" ? selectedTableLabel : localizedPlaceLabel(selectedTableLabel, lang);
   const [activeCategoryId, setActiveCategoryId] = React.useState(ALL_CATEGORY_ID);
   const [dietFilter, setDietFilter] = React.useState<DietFilter>(null);
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [guestSession, setGuestSession] = React.useState<GuestOrderSession | null>(null);
   const [showOrder, setShowOrder] = React.useState(false);
+  const [amending, setAmending] = React.useState(false);
+  const [amendNonce, setAmendNonce] = React.useState(0);
   const offer = React.useMemo(() => pickOffer(data), [data]);
   const sliderImages = React.useMemo(() => pickSlider(data), [data]);
 
@@ -362,9 +375,11 @@ function QrMenuPageInner() {
     ) {
       setGuestSession(saved);
       setShowOrder(true);
+      setAmending(false);
       return;
     }
     setShowOrder(false);
+    setAmending(false);
   }, [restaurantId, tableCodeForOrder]);
 
   const visibleItems = React.useMemo(
@@ -404,8 +419,14 @@ function QrMenuPageInner() {
   const orderSwitch = guestSession ? (
     <button
       type="button"
-      className="shrink-0 text-[12px] font-semibold text-primary"
-      onClick={() => setShowOrder((open) => !open)}
+      className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-primary shadow-[0_1px_2px_rgba(42,32,22,0.04)] ring-1 ring-black/[0.06] dark:bg-white/10 dark:ring-white/10"
+      onClick={() => {
+        if (amending) {
+          clearCart();
+          setAmending(false);
+        }
+        setShowOrder((open) => !open);
+      }}
     >
       {showOrder ? t("orderMore") : t("myOrder")}
     </button>
@@ -436,25 +457,48 @@ function QrMenuPageInner() {
     </p>
   );
 
+  const showDiet = !showOrder && categories.length > 0;
+  const menuControls = (
+    <div className="flex items-center gap-2">
+      {showDiet ? (
+        <div
+          className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [touch-action:pan-x] [&::-webkit-scrollbar]:hidden"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          <MenuDietFilter diet={dietFilter} onDiet={setDietFilter} />
+        </div>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <LanguageToggle />
+    </div>
+  );
+
   if (!isLoading && !isError && !menuShapeInvalid && data && !acceptingOrders) {
     return (
       <div
-        className="relative mx-auto flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden bg-white text-foreground dark:bg-background"
+        lang={lang}
+        className={`${guestFontVars} guest-menu-type relative mx-auto flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden bg-[#f3efe8] text-foreground dark:bg-background`}
         style={themeStyle}
       >
-        <header className="w-full min-w-0 shrink-0 overflow-x-clip border-b border-black/[0.06] bg-white pt-[env(safe-area-inset-top)] dark:border-white/[0.09] dark:bg-background">
+        <header className="w-full min-w-0 shrink-0 overflow-x-clip bg-[#f3efe8]/92 pt-[env(safe-area-inset-top)] shadow-[0_1px_0_rgba(42,32,22,0.06)] backdrop-blur-xl dark:bg-background/92 dark:shadow-[0_1px_0_rgba(255,255,255,0.06)]">
           <QrMenuTopBar
             restaurantName={restaurantName}
             venueLogoUrl={venueLogoUrl}
             location={locationControl}
+            controls={
+              <div className="flex justify-end">
+                <LanguageToggle />
+              </div>
+            }
           />
         </header>
         <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-6 text-center">
-          <div className="w-full rounded-2xl border border-black/[0.06] bg-card p-6 shadow-card dark:border-white/[0.08]">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted text-primary">
+          <div className="w-full rounded-[1.35rem] bg-white p-6 shadow-[0_1px_1px_rgba(42,32,22,0.04),0_16px_36px_-20px_rgba(42,32,22,0.45)] ring-1 ring-black/[0.045] dark:bg-card dark:ring-white/10">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#f3efe8] text-primary dark:bg-muted">
               <Clock3 className="size-6" strokeWidth={2.25} aria-hidden />
             </div>
-            <p className="mt-4 text-xs font-bold uppercase tracking-[0.16em] text-primary/90">
+            <p className="mt-4 text-sm font-semibold text-primary">
               {t("closedTitle")}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{closedMessage}</p>
@@ -466,23 +510,23 @@ function QrMenuPageInner() {
 
   return (
     <div
-      className="relative mx-auto flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden bg-white text-foreground dark:bg-background"
+      lang={lang}
+      className={`${guestFontVars} guest-menu-type relative mx-auto flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden bg-[#f3efe8] text-foreground dark:bg-background`}
       style={themeStyle}
     >
-      <header className="z-30 w-full min-w-0 shrink-0 overflow-x-clip border-b border-black/[0.06] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/[0.09] dark:bg-background/95">
+      <header className="z-30 w-full min-w-0 shrink-0 overflow-x-clip bg-[#f3efe8]/92 pt-[env(safe-area-inset-top)] shadow-[0_1px_0_rgba(42,32,22,0.06)] backdrop-blur-xl dark:bg-background/92 dark:shadow-[0_1px_0_rgba(255,255,255,0.06)]">
         <QrMenuTopBar
           restaurantName={restaurantName}
           venueLogoUrl={venueLogoUrl}
           location={locationControl}
           extra={orderSwitch}
+          controls={menuControls}
         />
         {!showOrder && categories.length > 0 ? (
           <CategoryNav
             categories={categories}
             activeId={activeCategoryId}
-            diet={dietFilter}
             onSelect={setActiveCategoryId}
-            onDiet={setDietFilter}
           />
         ) : null}
       </header>
@@ -494,6 +538,12 @@ function QrMenuPageInner() {
           categories={categories}
           items={items}
           onOrderMore={() => setShowOrder(false)}
+          onChangeOrder={(lines: CartLine[]) => {
+            replaceLines(lines);
+            setAmending(true);
+            setAmendNonce((n) => n + 1);
+            setShowOrder(false);
+          }}
         />
       ) : (
       <main className="mx-auto flex min-h-0 w-full min-w-0 max-w-lg flex-1 flex-col overflow-hidden pt-3">
@@ -522,9 +572,11 @@ function QrMenuPageInner() {
               {sections.map((section) => (
                 <section key={section.id} className="pb-2">
                   {section.name ? (
-                    <h2 className="sticky top-0 z-10 bg-white/95 px-4 pb-2 pt-5 text-[17px] font-bold tracking-[-0.02em] text-foreground backdrop-blur-md dark:bg-background/95">
-                      {section.name}
-                      <span className="ml-1.5 text-[12px] font-medium text-muted-foreground">
+                    <h2 className="sticky top-0 z-10 flex items-baseline gap-2 bg-[#f3efe8]/95 px-4 pb-2.5 pt-4 backdrop-blur-md dark:bg-background/95">
+                      <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+                        {section.name}
+                      </span>
+                      <span className="text-[12px] font-medium tabular-nums text-muted-foreground">
                         {section.rows.length}
                       </span>
                     </h2>
@@ -553,6 +605,20 @@ function QrMenuPageInner() {
           <CartDrawer
             orderingRestaurantId={restaurantId}
             orderingTableCode={tableCodeForOrder}
+            amending={
+              amending && guestSession
+                ? { orderId: guestSession.orderId, guestToken: guestSession.guestToken }
+                : null
+            }
+            amendNonce={amendNonce}
+            onAmendDone={() => {
+              setAmending(false);
+              setShowOrder(true);
+            }}
+            onAmendCancel={() => {
+              setAmending(false);
+              setShowOrder(true);
+            }}
             onOrderPlaced={({ orderId, guestToken }) => {
               const session = {
                 restaurantId,
@@ -562,6 +628,7 @@ function QrMenuPageInner() {
               };
               saveGuestOrder(session);
               setGuestSession(session);
+              setAmending(false);
               setShowOrder(true);
             }}
           />

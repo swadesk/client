@@ -1,10 +1,14 @@
 export type GuestOrderLine = {
   id: string;
+  /** Menu item id. Present so a guest can put this line back in the cart. */
+  itemId?: string;
   name: string;
   qty: number;
   priceCents: number;
   prepMinutes: number;
   addedAt: string;
+  /** Kitchen round this line belongs to. */
+  kitchenBatchId?: string;
 };
 
 export type GuestOrderView = {
@@ -18,6 +22,12 @@ export type GuestOrderView = {
   couponDiscountCents: number;
   loyaltyDiscountCents: number;
   totalCents: number;
+  /** Server says the latest round can still be changed. */
+  canAmend?: boolean;
+  /** ISO time when the change window closes. */
+  amendUntil?: string | null;
+  /** Latest kitchen round. Only lines with this id are editable. */
+  amendBatchId?: string | null;
   items: GuestOrderLine[];
   waiter: {
     id: string;

@@ -155,7 +155,11 @@ export type ValidateCouponResponse =
 
 /** Auth */
 export type AuthLoginRequest = { email: string; password: string };
-export type AuthLoginResponse = { token: string; user: import("@/types/auth").AuthUser };
+export type AuthLoginResponse = {
+  token: string;
+  user: import("@/types/auth").AuthUser;
+  refreshToken?: string;
+};
 export type AuthRegisterRequest = { name: string; email: string; password: string };
 export type AuthRegisterResponse = AuthLoginResponse;
 export type AuthMeResponse = { user: import("@/types/auth").AuthUser };

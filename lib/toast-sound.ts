@@ -24,6 +24,29 @@ function getCtx(): AudioContext | null {
  * Run during a pointer/key gesture so WebAudio is allowed to start (autoplay policy).
  * Order alerts are operational, so reduced-motion does not mute them.
  */
+let keepAlive: { ctx: AudioContext; osc: OscillatorNode } | null = null;
+let lastAudibleAt = 0;
+
+/**
+ * A near-silent tone keeps the audio device awake so an order siren can still
+ * play for a while after the staff member switches to another app.
+ */
+function keepAlertAudioAlive(ctx: AudioContext): void {
+  if (keepAlive && keepAlive.ctx === ctx) return;
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 28;
+    gain.gain.value = 0.00004;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    keepAlive = { ctx, osc };
+  } catch {
+    /* ignore */
+  }
+}
+
 export function unlockToastAudio(): void {
   const ctx = getCtx();
   if (!ctx) return;
@@ -32,6 +55,7 @@ export function unlockToastAudio(): void {
   } catch {
     /* ignore */
   }
+  keepAlertAudioAlive(ctx);
   try {
     const t0 = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -168,6 +192,7 @@ function scheduleOrderAlert(ctx: AudioContext): void {
 function runWhenAudible(ctx: AudioContext, play: () => void): void {
   const run = () => {
     try {
+      if (ctx.state === "running") lastAudibleAt = Date.now();
       play();
     } catch {
       /* ignore */
@@ -204,11 +229,15 @@ export function playToastSound(toastType?: string): void {
 }
 
 /** Loud Zomato-style POS burst for order and team alerts managers must not miss. */
-export function playOrderAlert(): void {
+export function playOrderAlert(opts?: { force?: boolean }): void {
   if (typeof window === "undefined") return;
 
   const now = Date.now();
-  if (now - lastChimeAt < CHIME_DEDUP_MS) return;
+  if (opts?.force) {
+    if (now - lastAudibleAt < 700) return;
+  } else if (now - lastChimeAt < CHIME_DEDUP_MS) {
+    return;
+  }
   lastChimeAt = now;
 
   const ctx = getCtx();

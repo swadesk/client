@@ -84,3 +84,23 @@ export async function registerPushSubscriptionWithServer(
     body: JSON.stringify(payload),
   });
 }
+
+/** Ask for notification permission and register Web Push so alerts survive app switches. */
+export async function enableBackgroundAlerts(restaurantId?: string | null): Promise<boolean> {
+  if (typeof window === "undefined" || !("Notification" in window)) return false;
+  const perm =
+    Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (perm !== "granted") return false;
+  if (!isPwaPushRuntimeEnabled() || !canSubscribeWebPush()) return true;
+  try {
+    const sub = await subscribeWebPush();
+    if (!sub) return false;
+    const res = await registerPushSubscriptionWithServer({
+      subscription: sub.toJSON(),
+      restaurantId: restaurantId ?? null,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

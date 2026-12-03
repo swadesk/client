@@ -1,5 +1,6 @@
-const STATIC_CACHE = "qryte-static-v4";
-const RUNTIME_CACHE = "qryte-runtime-v4";
+const STATIC_CACHE = "qryte-static-v5";
+const RUNTIME_CACHE = "qryte-runtime-v5";
+const ALERT_ICON = "/branding/namasqr-logo.png";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -35,39 +36,23 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          void caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          return cached || caches.match("/");
-        }),
+      fetch(request).catch(async () => {
+        const cached = (await caches.match(request)) || (await caches.match("/"));
+        return cached || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+      }),
     );
-    return;
   }
-
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        const copy = response.clone();
-        void caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-        return response;
-      });
-    }),
-  );
 });
 
-/** Web Push while PWA is backgrounded or closed (payload from your server). */
+/** Web Push while the PWA is backgrounded or closed. */
 self.addEventListener("push", (event) => {
   let payload = {
     title: "NamasQr",
     body: "You have a new notification",
-    url: "/dashboard",
+    url: "/orders",
     tag: "qryte-push",
+    icon: ALERT_ICON,
+    badge: ALERT_ICON,
   };
   if (event.data) {
     try {
@@ -81,21 +66,17 @@ self.addEventListener("push", (event) => {
     }
   }
 
-  const targetUrl = new URL(payload.url || "/", self.location.origin).href;
+  const targetUrl = new URL(payload.url || "/orders", self.location.origin).href;
+  const tag = String(payload.tag || `qryte-push-${Date.now()}`);
 
   event.waitUntil(
     (async () => {
-      const tag = String(payload.tag || "qryte-push");
-      await self.registration.showNotification(payload.title || "NamasQr", {
+      await showLoudNotification(payload.title || "NamasQr", {
         body: payload.body || "",
-        icon: payload.icon || "/icons/pwa-192.svg",
-        badge: payload.badge || "/icons/pwa-192.svg",
+        icon: payload.icon || ALERT_ICON,
+        badge: payload.badge || ALERT_ICON,
         tag,
-        renotify: true,
-        requireInteraction: true,
-        silent: false,
         data: { url: targetUrl },
-        vibrate: [200, 80, 200, 80, 280],
       });
       const windows = await self.clients.matchAll({
         type: "window",
@@ -104,9 +85,28 @@ self.addEventListener("push", (event) => {
       for (const client of windows) {
         client.postMessage({ type: "qryte-alert", tag });
       }
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+      await showLoudNotification(payload.title || "NamasQr", {
+        body: payload.body || "",
+        icon: payload.icon || ALERT_ICON,
+        badge: payload.badge || ALERT_ICON,
+        tag: `${tag}-again`,
+        data: { url: targetUrl },
+      });
     })(),
   );
 });
+
+function showLoudNotification(title, options) {
+  return self.registration.showNotification(title, {
+    ...options,
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    timestamp: Date.now(),
+    vibrate: [320, 80, 320, 80, 320, 80, 520],
+  });
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

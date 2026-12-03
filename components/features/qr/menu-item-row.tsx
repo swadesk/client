@@ -58,7 +58,7 @@ export function QrMenuItemRow({
   return (
     <article
       id={`dish-${item.id}`}
-      className="border-b border-black/[0.06] py-5 last:border-b-0 dark:border-white/[0.08]"
+      className="mb-2.5 rounded-[1.25rem] bg-white px-3.5 pb-5 pt-3.5 shadow-[0_1px_1px_rgba(42,32,22,0.04),0_12px_28px_-18px_rgba(42,32,22,0.45)] ring-1 ring-black/[0.045] last:mb-0 dark:bg-card dark:ring-white/10"
     >
       <div className="flex items-start gap-3.5">
         <div className="min-w-0 flex-1">
@@ -75,7 +75,7 @@ export function QrMenuItemRow({
                 </span>
               ) : null}
               {item.mustTry ? (
-                <span className="rounded-full bg-[#fff1e8] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#c2410c]">
+                <span className="rounded-full bg-[#fff1e8] px-2 py-0.5 text-[10px] font-semibold text-[#c2410c]">
                   {t("mustTry")}
                 </span>
               ) : null}
@@ -120,7 +120,7 @@ export function QrMenuItemRow({
               className="h-full w-full object-cover"
             />
             {!item.available ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/55 text-[10px] font-bold uppercase tracking-wider text-foreground">
+              <div className="absolute inset-0 flex items-center justify-center bg-white/70 px-2 text-center text-[11px] font-semibold text-foreground">
                 {t("soldOut")}
               </div>
             ) : null}
@@ -132,7 +132,7 @@ export function QrMenuItemRow({
                 <button
                   type="button"
                   onClick={add}
-                  className="flex h-9 w-full items-center justify-center rounded-xl border-[1.5px] border-primary bg-white text-[12px] font-bold tracking-[0.08em] text-primary shadow-[0_4px_14px_-6px_rgba(28,28,28,0.45)] transition-colors hover:bg-primary/[0.04] active:scale-[0.98] dark:bg-card"
+                  className="flex h-9 w-full items-center justify-center rounded-xl border-[1.5px] border-primary bg-white px-1 text-[12px] font-bold text-primary shadow-[0_8px_16px_-10px_rgba(28,25,23,0.55)] transition-colors hover:bg-primary/[0.04] active:scale-[0.98] dark:bg-card"
                   aria-label={`${t("add")} ${item.name}`}
                 >
                   {t("add")}
@@ -171,7 +171,7 @@ export function QrMenuItemRow({
 
       {expanded ? (
         <div className="mt-4 rounded-2xl bg-muted/60 px-3.5 py-3 dark:bg-muted/40">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          <p className="text-[12px] font-semibold text-foreground/70">
             {t("ingredients")}
           </p>
           {used.length === 0 ? (

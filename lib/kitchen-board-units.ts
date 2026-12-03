@@ -24,7 +24,10 @@ export function buildKitchenBoardUnits(orders: Order[]): KitchenBoardUnit[] {
   const out: KitchenBoardUnit[] = [];
   for (const order of orders) {
     if (order.kitchenBatches && order.kitchenBatches.length > 0) {
+      let pushed = false;
       for (const b of order.kitchenBatches) {
+        if (b.items.length === 0) continue;
+        pushed = true;
         out.push({
           boardId: makeKitchenBoardId(order.id, b.id),
           orderId: order.id,
@@ -37,8 +40,9 @@ export function buildKitchenBoardUnits(orders: Order[]): KitchenBoardUnit[] {
           sourceOrder: order,
         });
       }
-      continue;
+      if (pushed) continue;
     }
+    if (order.items.length === 0) continue;
     out.push({
       boardId: order.id,
       orderId: order.id,

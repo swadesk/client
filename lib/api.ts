@@ -1,5 +1,6 @@
 import { getApiAccessToken, setApiAccessToken } from "@/lib/api-access-token";
 import { getApiOrigin } from "@/lib/api-origin";
+import { useAuthStore } from "@/store/auth-store";
 
 export type ApiError = {
   message: string;
@@ -67,9 +68,13 @@ function isPublicApiPath(path: string): boolean {
     return true;
   if (p === "/api/customer/order" || p === "/api/customer/coupons/validate")
     return true;
+  if (/^\/api\/customer\/order\/[^/]+\/latest-batch$/.test(p)) return true;
+  if (/^\/api\/customer\/orders\/[^/]+$/.test(p)) return true;
   if (p.startsWith("/api/qr/menu/")) return true;
   return false;
 }
+
+export type RefreshAttempt = { token: string | null; fatal: boolean };
 
 /** After 401, try cookie refresh once and retry (expired access JWT + valid refresh cookie). */
 function shouldAttemptRefreshAfter401(resolvedUrl: string): boolean {
@@ -86,19 +91,61 @@ function shouldAttemptRefreshAfter401(resolvedUrl: string): boolean {
   return true;
 }
 
-async function fetchNewAccessTokenFromRefreshCookie(): Promise<string | null> {
+function readRefreshToken(body: unknown): string | null {
+  if (!body || typeof body !== "object" || !("refreshToken" in body)) return null;
+  const token = (body as { refreshToken?: unknown }).refreshToken;
+  return typeof token === "string" && token.length > 0 ? token : null;
+}
+
+function rememberRefreshToken(body: unknown): void {
+  const refreshToken = readRefreshToken(body);
+  if (!refreshToken) return;
+  useAuthStore.getState().setRefreshToken(refreshToken);
+}
+
+/**
+ * One refresh at a time. The server rotates the refresh secret, so two
+ * overlapping calls (resume + a burst of 401s) would revoke each other and
+ * look like a logout.
+ */
+let refreshInflight: Promise<RefreshAttempt> | null = null;
+
+async function performRefresh(): Promise<RefreshAttempt> {
+  const refreshToken = useAuthStore.getState().refreshToken;
   const url = resolveApiUrl("/api/auth/refresh");
-  const res = await fetch(url, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
-  });
-  if (!res.ok) return null;
-  const body = await parseJsonSafe(res);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+    });
+    if (res.status === 401 || res.status === 403) return { token: null, fatal: true };
+    if (!res.ok) return { token: null, fatal: false };
+    const body = await parseJsonSafe(res);
+    rememberRefreshToken(body);
+    const token = readAccessToken(body);
+    if (!token) return { token: null, fatal: false };
+    setApiAccessToken(token);
+    return { token, fatal: false };
+  } catch {
+    return { token: null, fatal: false };
+  }
+}
+
+export function refreshAccessToken(): Promise<RefreshAttempt> {
+  if (!refreshInflight) {
+    refreshInflight = performRefresh().finally(() => {
+      refreshInflight = null;
+    });
+  }
+  return refreshInflight;
+}
+
+function readAccessToken(body: unknown): string | null {
   if (!body || typeof body !== "object" || !("token" in body)) return null;
   const token = (body as { token?: unknown }).token;
-  return typeof token === "string" ? token : null;
+  return typeof token === "string" && token.length > 0 ? token : null;
 }
 
 function clientUrlBase(): string {
@@ -158,9 +205,8 @@ export async function apiFetch<T>(
   });
 
   if (res.status === 401 && allowRefreshRetry && shouldAttemptRefreshAfter401(url)) {
-    const newToken = await fetchNewAccessTokenFromRefreshCookie();
-    if (newToken) {
-      setApiAccessToken(newToken);
+    const attempt = await refreshAccessToken();
+    if (attempt.token) {
       return apiFetch<T>(input, init, false);
     }
   }
@@ -179,6 +225,7 @@ export async function apiFetch<T>(
   }
 
   const body = await parseJsonSafe(res);
+  rememberRefreshToken(body);
   if (body && typeof body === "object" && "success" in body && (body as { success?: unknown }).success === false) {
     const err: ApiError = {
       success: false,
@@ -416,6 +463,17 @@ export const api = {
       apiFetch<import("@/types/guest-order").GuestOrderView>(
         `/api/customer/orders/${orderId}?token=${encodeURIComponent(token)}`,
         { method: "GET" },
+      ),
+    amendLatestBatch: (
+      orderId: string,
+      payload: { token: string; lines: Array<{ itemId: string; qty: number }> },
+    ) =>
+      apiFetch<{ ok: true; orderId: string; voided: boolean }>(
+        `/api/customer/order/${orderId}/latest-batch`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        },
       ),
     feedback: (
       orderId: string,

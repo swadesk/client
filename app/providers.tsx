@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ToastSoundBridge } from "@/components/layout/toast-sound-bridge";
 import { makeQueryClient } from "@/lib/query-client";
 import { SessionBootstrap } from "@/components/auth/session-bootstrap";
+import { EnsurePushSubscription } from "@/components/pwa/ensure-push-subscription";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <QueryClientProvider client={queryClient}>
         <SessionBootstrap />
+        <EnsurePushSubscription />
         <RegisterServiceWorker />
         <TooltipProvider delay={0}>
           {children}

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSonner } from "sonner";
 import type { ToastT } from "sonner";
+import { clearAppBadge, showProminentAlert } from "@/lib/system-alert";
 import { orderAlertPlayedRecently, playOrderAlert, playToastSound, unlockToastAudio } from "@/lib/toast-sound";
 
 function extractText(node: unknown): string | null {
@@ -35,25 +36,13 @@ function pageNeedsSystemAlert(): boolean {
 function notifyIfBackground(toast: ToastT): void {
   if (typeof window === "undefined") return;
   if (!pageNeedsSystemAlert()) return;
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
   const body = toastSummary(toast);
-  try {
-    new Notification("NamasQr", {
-      body: body.slice(0, 220),
-      tag: `qryte-toast-${String(toast.id)}`,
-      silent: false,
-      requireInteraction: true,
-    });
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      try {
-        navigator.vibrate([180, 80, 180, 80, 240]);
-      } catch {
-        /* ignore */
-      }
-    }
-  } catch {
-    /* ignore */
-  }
+  void showProminentAlert({
+    title: "NamasQr",
+    body,
+    url: "/orders",
+    tag: `qryte-toast-${String(toast.id)}-${Date.now()}`,
+  });
 }
 
 /**
@@ -74,15 +63,26 @@ export function ToastSoundBridge() {
     const onSwMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string } | null;
       if (!data || data.type !== "qryte-alert") return;
+      const hidden = document.visibilityState === "hidden" || !document.hasFocus();
+      if (hidden) {
+        playOrderAlert({ force: true });
+        return;
+      }
       if (orderAlertPlayedRecently()) return;
       playOrderAlert();
     };
+    const onVisible = () => {
+      unlockToastAudio();
+      if (document.visibilityState === "visible") clearAppBadge();
+    };
     navigator.serviceWorker?.addEventListener("message", onSwMessage);
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       navigator.serviceWorker?.removeEventListener("message", onSwMessage);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -104,8 +104,8 @@ export function ToastSoundBridge() {
       const fromLoading = prev === "loading";
 
       if (isNew || fromLoading) {
-        playToastSound(type);
-        notifyIfBackground(t);
+        if (pageNeedsSystemAlert()) notifyIfBackground(t);
+        else playToastSound(type);
       }
 
       map.set(t.id, type);

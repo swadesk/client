@@ -284,6 +284,11 @@ html:has([data-landing]) {
   animation: guest-add-pop 1.05s ease forwards;
 }
 
+.guest-menu-type {
+  font-family: var(--font-geist-sans), var(--font-guest-oriya), var(--font-guest-deva), ui-sans-serif,
+    system-ui, sans-serif;
+}
+
 /* Invoice print: hide rest of page when printing */
 @media print {
   body * {

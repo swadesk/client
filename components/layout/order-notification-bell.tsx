@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { playOrderAlert } from "@/lib/toast-sound";
+import { enableBackgroundAlerts } from "@/lib/web-push-client";
 import { getKitchenSocket } from "@/lib/socket";
 import { useAuthStore } from "@/store/auth-store";
 import { useRestaurantStore } from "@/store/restaurant-store";
@@ -223,10 +224,10 @@ export function OrderNotificationBell() {
   }, [ordersFallbackQuery.data, pushNotification, restaurantId]);
 
   const requestNotifications = React.useCallback(async () => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission !== "default") return;
-    await Notification.requestPermission();
-  }, []);
+    const ok = await enableBackgroundAlerts(restaurantId);
+    if (!ok) toast.error("Allow notifications so new orders can ring when this app is in the background.");
+    else toast.success("Order alerts will sound when you switch to another app.");
+  }, [restaurantId]);
 
   return (
     <DropdownMenu
@@ -250,7 +251,9 @@ export function OrderNotificationBell() {
           <DropdownMenuSeparator />
           {notificationsEnabled ? null : (
             <>
-              <DropdownMenuItem onClick={requestNotifications}>Enable browser notifications</DropdownMenuItem>
+              <DropdownMenuItem onClick={requestNotifications}>
+                Enable loud background alerts
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
           )}

@@ -31,6 +31,7 @@ type CartState = {
   decItem: (itemId: string) => void;
   removeItem: (itemId: string) => void;
   clearLastAdded: () => void;
+  replaceLines: (lines: CartLine[]) => void;
   clear: () => void;
 };
 
@@ -90,6 +91,7 @@ export const useCartStore = create<CartState>()(
       removeItem: (itemId) =>
         set((s) => ({ lines: s.lines.filter((l) => l.itemId !== itemId) })),
       clearLastAdded: () => set({ lastAdded: null }),
+      replaceLines: (lines) => set({ lines, couponCode: "", lastAdded: null }),
       clear: () =>
         set({
           couponCode: "",

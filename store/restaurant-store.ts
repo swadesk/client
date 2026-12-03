@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { Restaurant as ApiRestaurant } from "@/types/restaurant";
+import { createDurableStateStorage } from "@/lib/durable-storage";
 
 export type Restaurant = Pick<ApiRestaurant, "id" | "name" | "logoUrl">;
 
@@ -26,7 +27,10 @@ export const useRestaurantStore = create<RestaurantState>()(
         }),
       setActiveRestaurantId: (activeRestaurantId) => set({ activeRestaurantId }),
     }),
-    { name: "qryte.restaurant" },
+    {
+      name: "qryte.restaurant",
+      storage: createJSONStorage(createDurableStateStorage),
+    },
   ),
 );
 
